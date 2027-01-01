@@ -29,7 +29,7 @@ export async function POST() {
     log("[reindex] Pipeline started");
     const result = await runRagPipeline();
     log("[reindex] Pipeline completed:", result.status);
-    return NextResponse.json(result);
+    return NextResponse.json(result, { status: result.status === "error" ? 500 : 200 });
   } catch (err) {
     console.error("[reindex] Pipeline error:", err);
     return NextResponse.json(

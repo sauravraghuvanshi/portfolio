@@ -15,6 +15,7 @@ import {
   getAllBlogPosts,
   getAllCaseStudies,
 } from "@/lib/content";
+import { getFoundryHeaders } from "./foundry-agent";
 
 const API_VERSION = "2025-05-15-preview";
 const VECTOR_STORE_NAME = "portfolio-content";
@@ -116,6 +117,35 @@ async function pollVectorStore(
     await new Promise((r) => setTimeout(r, 3000));
   }
   throw new Error(`Vector store polling timed out after ${timeoutMs}ms`);
+}
+
+/** Point the chatbot's agent at a vector store, keeping its model and other tools. */
+async function switchAgent(endpoint: string, vectorStoreId: string): Promise<void> {
+  const agentName =
+    process.env.AZURE_FOUNDRY_AGENT_NAME ||
+    "saurav-portfolio-ai-project-agent";
+  const url = apiUrl(endpoint, `agents/${agentName}`);
+  // Managing agents needs an Entra ID token; the API key is rejected with a 403.
+  const headers = await getFoundryHeaders();
+
+  const res = await fetch(url, { headers });
+  if (!res.ok) throw new Error(`Reading the agent: ${res.status} ${await res.text()}`);
+  const definition = (await res.json()).versions.latest.definition;
+
+  const update = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      definition: {
+        ...definition,
+        tools: [
+          ...definition.tools.filter((t: { type: string }) => t.type !== "file_search"),
+          { type: "file_search", vector_store_ids: [vectorStoreId] },
+        ],
+      },
+    }),
+  });
+  if (!update.ok) throw new Error(`Updating the agent: ${update.status} ${await update.text()}`);
 }
 
 // ─── Content extraction ───────────────────────────────────────────
@@ -439,38 +469,18 @@ export async function runRagPipeline(): Promise<PipelineResult> {
   );
 
   // Step 6: Update agent to point to NEW vector store
-  const agentName =
-    process.env.AZURE_FOUNDRY_AGENT_NAME ||
-    "saurav-portfolio-ai-project-agent";
-
   try {
-    const agent = await apiFetch(ep, apiKey, `agents/${agentName}`);
-    const existingTools = (
-      agent.versions?.latest?.definition?.tools || []
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ).filter((t: any) => t.type !== "file_search");
-
-    const agentDef = agent.versions?.latest?.definition || {};
-    await apiFetch(ep, apiKey, `agents/${agentName}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        definition: {
-          kind: agentDef.kind || "prompt",
-          model: agentDef.model || "gpt-4o",
-          tools: [
-            ...existingTools,
-            { type: "file_search", vector_store_ids: [vs.id] },
-          ],
-        },
-      }),
-    });
+    await switchAgent(ep, vs.id);
     log(`[reindex] Agent updated with vector store ${vs.id}`);
   } catch (err) {
-    log(
-      `[reindex] Agent update failed (update manually): ${err instanceof Error ? err.message : err}`
-    );
-    log(`[reindex] Vector store ID: ${vs.id}`);
+    // The chatbot is still using the old store, so keep that one and drop the new one.
+    await Promise.allSettled([
+      deleteResource(ep, apiKey, `openai/vector_stores/${vs.id}`),
+      ...fileIds.map((id) => deleteResource(ep, apiKey, `openai/files/${id}`)),
+    ]);
+    const reason = err instanceof Error ? err.message : String(err);
+    console.error("[reindex] Could not switch the chatbot to the new index:", reason);
+    return { status: "error", error: `Could not switch the chatbot to the new index. ${reason}` };
   }
 
   // Step 7: Cleanup old vector stores and files (safe — agent already points to new one)
