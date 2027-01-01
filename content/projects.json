@@ -2,10 +2,10 @@
   {
     "id": "portfolio-website",
     "title": "Portfolio Website — Azure Cloud Architecture",
-    "description": "Production-grade portfolio built on Azure as a living reference architecture. Runs on Azure App Service (B1, Central India) with a RAG-powered AI chatbot and an AI Writer that drafts complete blog posts end-to-end — including AI-generated cover images via gpt-image-2. Powered by Azure AI Foundry (gpt-5.4 primary · gpt-4o secondary · text-embedding-3-small RAG), passwordless Managed Identity auth, GitHub Actions CI/CD, and Application Insights monitoring. Every infrastructure decision is documented at /architecture.",
+    "description": "Production-grade portfolio built on Azure as a living reference architecture. Runs on Azure App Service (B1, Central India) with a RAG-powered AI chatbot, an AI Architecture Advisor and a custom admin panel for publishing content. Powered by Azure AI Foundry (gpt-5.4 primary · gpt-4o secondary · text-embedding-3-small RAG), passwordless Managed Identity auth, GitHub Actions CI/CD, and Application Insights monitoring. Every infrastructure decision is documented at /architecture.",
     "outcomes": [
       "7 Azure services: App Service B1, AI Foundry (gpt-5.4), Azure OpenAI Image Gen (gpt-image-2), Blob Storage, App Insights, Managed Identity, GitHub Actions",
-      "AI Writer — drafts full blog posts and case studies end-to-end with AI-generated cover images (gpt-image-2-1, East US 2) in one click",
+      "AI Architecture Advisor — turns a workload description into a Well-Architected scorecard with Microsoft Learn citations, exported as an ADR",
       "RAG chatbot grounded on portfolio content using gpt-5.4 + file_search vector store + Microsoft Learn MCP tool",
       "Zero API keys in production — Managed Identity with Cognitive Services User + Azure AI Developer RBAC",
       "~3 minute git push to live via GitHub Actions standalone zip deploy + automated smoke tests across 13 routes"
@@ -15,7 +15,7 @@
       "Azure",
       "AI Foundry",
       "RAG",
-      "AI Writer",
+      "Well-Architected Framework",
       "gpt-image-2",
       "GitHub Actions",
       "Managed Identity"

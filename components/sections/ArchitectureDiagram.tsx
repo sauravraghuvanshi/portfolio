@@ -22,7 +22,6 @@ import {
   DollarSign,
   Lock,
   Layers,
-  PenLine,
 } from "lucide-react";
 
 // ─── types ────────────────────────────────────────────────────────────────────
@@ -171,7 +170,7 @@ const serviceGroups: ServiceGroup[] = [
         tier: "AIServices S0 · East US",
         region: "East US",
         purpose:
-          "Hosts the AI agent powering the RAG chatbot and admin AI Writer. The agent uses file_search (vector store) for portfolio RAG grounding and Microsoft Learn MCP for Azure documentation.",
+          "Hosts the AI agent powering the RAG chatbot. The agent uses file_search (vector store) for portfolio RAG grounding and Microsoft Learn MCP for Azure documentation.",
         cost: "Pay-per-token",
         details: [
           "Project: saurav-portfolio-ai-project (East US)",
@@ -194,12 +193,11 @@ const serviceGroups: ServiceGroup[] = [
         tier: "gpt-image-2 · East US 2",
         region: "East US 2",
         purpose:
-          "Generates cover images and inline visuals for AI Writer drafts. Integrated into the admin AI Writer flow — one click produces a contextually relevant cover image sized for OG and blog headers.",
+          "Generates illustrations for the site, sized for page headers and social previews.",
         cost: "Pay-per-image",
         details: [
           "Model: gpt-image-2 · Deployment: gpt-image-2-1 (East US 2)",
           "Endpoint: AZURE_OPENAI_IMAGE_ENDPOINT env var",
-          "Used in: AI Writer → generate cover image button",
           "Output: 1792×1024 PNG uploaded to Azure Blob Storage (blog-images container)",
           "Auth: API key (separate from Foundry — different endpoint)",
           "Rate: images generated on demand, not in a batch pipeline",
@@ -726,83 +724,6 @@ export default function ArchitectureDiagram() {
               </p>
             </motion.div>
           </div>
-
-          {/* AI Writer flow — full width USP card */}
-          <motion.div
-            initial={{ opacity: 0, y: reduce ? 0 : 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-40px" }}
-            transition={{ duration: 0.45, delay: 0.14 }}
-            className="mt-8 bg-gradient-to-br from-purple-50/70 to-pink-50/70 dark:from-purple-950/30 dark:to-pink-950/20 border border-purple-200 dark:border-purple-800 rounded-2xl p-6"
-          >
-            <div className="flex items-center gap-2 mb-1">
-              <PenLine size={16} className="text-purple-500" />
-              <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
-                AI Writer Flow
-              </h3>
-              <span className="ml-1 inline-flex items-center text-xs font-semibold bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded-full border border-purple-200 dark:border-purple-700">
-                USP
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-5">
-              Admin-only — drafts complete blog posts and case studies end-to-end, then publishes with AI-generated cover images.
-            </p>
-
-            {/* Content generation branch */}
-            <div className="mb-4">
-              <span className="text-xs font-medium text-purple-600 dark:text-purple-400 uppercase tracking-wider mb-3 block">
-                Content generation
-              </span>
-              <motion.div
-                variants={staggerContainerFast}
-                initial="hidden"
-                whileInView="visible"
-                viewport={{ once: true }}
-                className="flex flex-wrap items-center gap-2"
-              >
-                <FlowStep icon={<MessageSquare size={16} />} label="Topic prompt" sub="/admin/ai-writer" step={1} reduce={reduce} />
-                <FlowStep icon={<Shield size={16} />} label="Auth + rate limit" sub="NextAuth · 3/min" step={2} reduce={reduce} />
-                <FlowStep icon={<Sparkles size={16} />} label="Foundry Agent" sub="gpt-5.4 stream" step={3} reduce={reduce} />
-                <FlowStep icon={<Zap size={16} />} label="SSE draft" sub="typewriter UI" step={4} reduce={reduce} />
-                <FlowStep icon={<Search size={16} />} label="Edit + save" sub="MDX filesystem" step={5} reduce={reduce} />
-                <FlowStep icon={<RefreshCw size={16} />} label="Reindex RAG" sub="vector store" step={6} isLast reduce={reduce} />
-              </motion.div>
-            </div>
-
-            {/* Branch divider */}
-            <div className="flex items-center gap-3 my-4">
-              <div className="flex-1 h-px bg-purple-200 dark:bg-purple-800" />
-              <span className="text-xs text-purple-500 dark:text-purple-400 font-medium whitespace-nowrap">
-                + optional image generation branch
-              </span>
-              <div className="flex-1 h-px bg-purple-200 dark:bg-purple-800" />
-            </div>
-
-            {/* Image generation branch */}
-            <div>
-              <span className="text-xs font-medium text-pink-600 dark:text-pink-400 uppercase tracking-wider mb-3 block">
-                Cover image (on demand)
-              </span>
-              <motion.div
-                variants={staggerContainerFast}
-                initial="hidden"
-                whileInView="visible"
-                viewport={{ once: true }}
-                className="flex flex-wrap items-center gap-2"
-              >
-                <FlowStep icon={<Upload size={16} />} label="Generate cover" sub="one-click" step={1} reduce={reduce} />
-                <FlowStep icon={<Sparkles size={16} />} label="gpt-image-2-1" sub="East US 2" step={2} reduce={reduce} />
-                <FlowStep icon={<Database size={16} />} label="Blob Storage" sub="blog-images/" step={3} reduce={reduce} />
-                <FlowStep icon={<Globe size={16} />} label="Public URL" sub="embedded in MDX" step={4} isLast reduce={reduce} />
-              </motion.div>
-            </div>
-
-            <p className="mt-5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              The AI Writer calls the same Azure AI Foundry agent as the chatbot, but with a structured system prompt scoped to the selected content type (blog post, case study, etc.). Content streams token-by-token via AI SDK v6 SSE. The image branch calls a separate Azure OpenAI endpoint (deployment{" "}
-              <code className="font-mono bg-slate-100 dark:bg-slate-800 px-1 rounded">gpt-image-2-1</code>
-              , East US 2), uploads the PNG to Blob Storage, and injects the public URL into the draft — all in one click.
-            </p>
-          </motion.div>
         </div>
       </section>
 

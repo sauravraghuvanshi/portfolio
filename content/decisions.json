@@ -124,7 +124,7 @@
         "reliability",
         "operational-excellence"
       ],
-      "context": "The portfolio needed an AI chatbot grounded on portfolio content, and an AI Writer that can draft blog posts, case studies, and other content types. The choice was between calling the Azure OpenAI chat completions API directly, or using the Azure AI Foundry Agent API which wraps a model with persistent tools.",
+      "context": "The portfolio needed an AI chatbot grounded on portfolio content. The choice was between calling the Azure OpenAI chat completions API directly, or using the Azure AI Foundry Agent API which wraps a model with persistent tools.",
       "options": [
         "Direct Azure OpenAI chat completions API — full control, simple, well-understood, but requires manual tool calling, RAG retrieval, and prompt management",
         "Azure AI Foundry Agent API — managed agent with built-in tools (file_search, web_search, code_interpreter, MCP), stateful or stateless sessions, SSE streaming",
@@ -133,7 +133,7 @@
       "decision": "Azure AI Foundry Agent with application-scoped Responses API in stateless mode (`store: false`). Agent configured with `file_search` (RAG), web search, and Microsoft Learn MCP tool.",
       "rationale": "Foundry Agents provide managed tool execution — the agent decides when to call file_search, web_search, or MCP, without custom orchestration code. The Responses API streams tool use and text deltas over SSE, enabling true token-by-token streaming. Stateless mode (`store: false`) avoids persistent thread storage costs while retaining full streaming fidelity.",
       "tradeoffs": "Foundry Agent API is newer and had breaking changes between SDK versions. Stateless mode means no conversation history persistence — each chat message is independent. MCP tool calls require auto-approval logic to avoid infinite approval loops.",
-      "outcome": "The chatbot and AI Writer share the same agent infrastructure. RAG grounding, web search, and Microsoft Learn documentation are all available without custom retrieval code. Agent handles multi-turn reasoning internally per request.",
+      "outcome": "RAG grounding, web search, and Microsoft Learn documentation are all available without custom retrieval code. Agent handles multi-turn reasoning internally per request.",
       "tags": [
         "ai",
         "azure",
@@ -237,7 +237,7 @@
       "wafPillars": [
         "security"
       ],
-      "context": "The portfolio calls Azure AI Foundry from the App Service backend for chatbot responses and AI Writer generation. Azure services support two authentication patterns: API keys (static secrets stored in environment variables) or Managed Identity (token-based, no secrets).",
+      "context": "The portfolio calls Azure AI Foundry from the App Service backend for chatbot responses. Azure services support two authentication patterns: API keys (static secrets stored in environment variables) or Managed Identity (token-based, no secrets).",
       "options": [
         "API keys in environment variables — simple, works everywhere, but keys can be leaked in logs, committed to git accidentally, or exposed via env var listing",
         "Managed Identity — App Service has a system-assigned identity; grant it `Cognitive Services User` role on the AI Foundry resource; `ManagedIdentityCredential` handles token refresh automatically",

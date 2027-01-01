@@ -73,8 +73,6 @@ It runs on an Azure AI Foundry agent wired to the **Microsoft Learn MCP server**
 
 A chat widget on every page, backed by an Azure AI Foundry agent with a retrieval vector store built from the site's own content. Ask about experience, projects or certifications and it answers from indexed source material instead of guessing. Responses stream token by token; each visitor gets five messages per session.
 
-The same AI layer powers an **AI Writer** in the admin panel that drafts blog posts, case studies and project entries in MDX — and generates cover images inline through Azure OpenAI, uploading them to Blob Storage and injecting the URLs back into the draft.
-
 ### ☁️ Live infrastructure map
 
 <img src="docs/screenshots/architecture.jpg" alt="Architecture page listing Azure services grouped by hosting, intelligence and DevOps, each with tier and monthly cost" width="900">
@@ -150,7 +148,7 @@ npm run dev
 
 Open <http://localhost:3000>.
 
-**The site runs with an empty `.env.local`.** Every integration degrades gracefully — without Azure credentials the chatbot, advisor and AI Writer are unavailable and image upload is disabled, but all public pages, content and navigation work normally. Add variables only for the features you actually want.
+**The site runs with an empty `.env.local`.** Every integration degrades gracefully — without Azure credentials the chatbot, advisor and admin AI tools are unavailable and image upload is disabled, but all public pages, content and navigation work normally. Add variables only for the features you actually want.
 
 ### Environment variables
 
@@ -160,11 +158,12 @@ Open <http://localhost:3000>.
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `/admin` sign-in | Choose your own |
 | `AUTH_SECRET` | NextAuth session signing | `openssl rand -base64 32` |
 | `AUTH_TRUST_HOST` | Auth behind a proxy | `true` in production |
-| `AZURE_OPENAI_ENDPOINT` / `AZURE_OPENAI_API_KEY` | Chatbot, advisor, AI Writer | From your Azure AI Foundry resource |
-| `AZURE_OPENAI_DEPLOYMENT` | Chatbot, advisor, AI Writer | Your chat model deployment name |
+| `AZURE_OPENAI_ENDPOINT` / `AZURE_OPENAI_API_KEY` | Chatbot, advisor, admin tools | From your Azure AI Foundry resource |
+| `AZURE_OPENAI_DEPLOYMENT` | Chatbot, advisor, admin tools | Your chat model deployment name |
 | `AZURE_FOUNDRY_PROJECT_ENDPOINT` / `AZURE_FOUNDRY_AGENT_NAME` | Agent-backed features | Foundry project + agent |
-| `AI_WRITER_AGENT_NAME` | Optional | A separate, stronger agent for the AI Writer |
-| `AZURE_OPENAI_IMAGE_*` | AI cover-image generation | Separate account — `gpt-image-2` is region-limited |
+| `AI_WRITER_MODEL` | Optional | Model deployment for the admin tools. Defaults to `gpt-6.3-astra` |
+| `AZURE_SUBSCRIPTION_ID` | Optional, local only | Picks the right Azure CLI account when several are signed in |
+| `AZURE_OPENAI_IMAGE_*` | Illustrations | Separate account — `gpt-image-2` is region-limited |
 | `AZURE_STORAGE_CONNECTION_STRING` | Image upload | Storage account connection string |
 | `AZURE_STORAGE_CONTAINER_NAME` | Image upload | e.g. `blog-images` |
 | `NEXT_PUBLIC_AZURE_STORAGE_URL` | Rendering uploaded images | Public container URL (inlined at build time) |
@@ -216,7 +215,7 @@ az storage container create --name blog-images \
   --account-name myportfoliomedia --public-access blob
 ```
 
-Optional, for the AI features: create an **Azure AI Foundry** resource, deploy a chat model plus a `text-embedding-3-small` embedding model, and create an agent. Cover-image generation uses `gpt-image-2`, which is only available in certain regions — it usually needs its own Azure OpenAI account.
+Optional, for the AI features: create an **Azure AI Foundry** resource, deploy a chat model plus a `text-embedding-3-small` embedding model, and create an agent. Illustrations use `gpt-image-2`, which is only available in certain regions — it usually needs its own Azure OpenAI account.
 
 ### 2. Configure the app
 
