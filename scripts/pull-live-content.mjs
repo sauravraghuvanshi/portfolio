@@ -17,6 +17,8 @@
  * - MDX: live wins (admin is the source of truth for prose).
  * - JSON: ADDITIVE MERGE ONLY — new records are appended, existing local records
  *   are never overwritten or deleted. See MERGE_SPEC for why.
+ * - Drafts are not pulled. This folder is committed to a public repo, so an
+ *   unpublished post would become public on GitHub. Edit drafts in the live admin.
  * - Exits 0 on all errors (warnings only, never a hard failure).
  *
  * Credentials — add to .env.local (one-time setup):
@@ -94,6 +96,9 @@ const MERGE_SPEC = {
 /** Strip a UTF-8 BOM — Kudu and Windows editors both emit them. */
 const parseJson = (text) => JSON.parse(text.replace(/^\uFEFF/, ""));
 
+const isDraftMdx = (mdx) =>
+  /^status:\s*['"]?draft\b/m.test(mdx.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? "");
+
 async function get(url) {
   const auth = Buffer.from(`${KUDU_USER}:${KUDU_PASS}`).toString("base64");
   const res = await fetch(url, {
@@ -161,6 +166,7 @@ for (const dir of CONTENT_DIRS) {
       const liveContent = await res.text();
       const localContent = fs.existsSync(localPath) ? fs.readFileSync(localPath, "utf-8") : null;
       if (localContent === liveContent) continue; // already in sync
+      if (localContent === null && isDraftMdx(liveContent)) continue;
       fs.mkdirSync(path.dirname(localPath), { recursive: true });
       fs.writeFileSync(localPath, liveContent, "utf-8");
       const action = localContent ? "↺ updated" : "↓ new";
@@ -226,6 +232,7 @@ for (const [name, spec] of Object.entries(MERGE_SPEC)) {
     const known = new Set(localList.map((r) => r?.[spec.key]));
     for (const rec of liveList) {
       if (!rec || known.has(rec[spec.key])) continue;
+      if ([rec.status, rec.publishStatus].includes("draft")) continue;
       // Append: the loaders sort newest-first by reverse file order (lib/content.ts),
       // so a record added at the end surfaces at the top of the page.
       localList.push(rec);
