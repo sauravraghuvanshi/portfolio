@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
 
     const id = slugify(title);
 
-    const existing = getProjects().find((p) => p.id === id);
+    const existing = getProjects(true).find((p) => p.id === id);
     if (existing) {
       return NextResponse.json({ error: "A project with this ID already exists" }, { status: 409 });
     }

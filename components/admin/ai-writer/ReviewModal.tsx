@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Save, X, Loader2 } from "lucide-react";
+import { getYoutubeId } from "@/lib/ai/marker-processing";
 import type { AIContentType, AIWriterPayload } from "@/types/ai-writer";
 
 export interface ReviewModalFields {
@@ -19,6 +20,7 @@ export interface ReviewModalFields {
   liveUrl?: string;
   year?: number;
   // talk
+  videoId?: string;
   topic?: string;
   // event
   format?: string;
@@ -88,6 +90,7 @@ export default function ReviewModal({
   const [year, setYear] = useState(new Date().getFullYear());
 
   // Talk
+  const [videoLink, setVideoLink] = useState("");
   const [topic, setTopic] = useState("");
 
   // Event
@@ -128,6 +131,7 @@ export default function ReviewModal({
         setYear(new Date().getFullYear());
         break;
       case "talk":
+        setVideoLink("");
         setTopic((payload.tags || [])[0] || "");
         setDescription(payload.summary || "");
         break;
@@ -180,7 +184,7 @@ export default function ReviewModal({
           status,
         };
       case "talk":
-        return { ...base, topic, description, featured, status };
+        return { ...base, videoId: getYoutubeId(videoLink), topic, description, featured, status };
       case "event":
         return {
           ...base,
@@ -263,6 +267,7 @@ export default function ReviewModal({
           {/* --- Talk --- */}
           {contentType === "talk" && (
             <>
+              <Field label="YouTube link or video ID (required)"><input value={videoLink} onChange={(e) => setVideoLink(e.target.value)} placeholder="https://www.youtube.com/watch?v=..." className={inputCls} /></Field>
               <Field label="Title"><input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} /></Field>
               <Field label="Topic"><input value={topic} onChange={(e) => setTopic(e.target.value)} className={inputCls} /></Field>
               <Field label="Description / Abstract"><textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className={`${inputCls} resize-none`} /></Field>
@@ -378,7 +383,11 @@ export default function ReviewModal({
           </button>
           <button
             onClick={handleConfirm}
-            disabled={isSaving || !title.trim() && contentType !== "tech-radar-entry"}
+            disabled={
+              isSaving ||
+              (!title.trim() && contentType !== "tech-radar-entry") ||
+              (contentType === "talk" && !getYoutubeId(videoLink))
+            }
             className="flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
             {isSaving ? (

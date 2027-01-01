@@ -18,7 +18,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
   try {
     const { slug } = await params;
-    const existing = getEvent(slug);
+    const existing = getEvent(slug, true);
     if (!existing) {
       return NextResponse.json({ error: "Event not found" }, { status: 404 });
     }

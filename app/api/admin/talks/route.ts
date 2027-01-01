@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     }
     const { id, title, topic, description, featured, status } = parsed.data;
 
-    const existing = getTalks().find((t) => t.id === id);
+    const existing = getTalks(true).find((t) => t.id === id);
     if (existing) {
       return NextResponse.json({ error: "A talk with this ID already exists" }, { status: 409 });
     }

@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     }
     const { code, name, issuer, year, verifyUrl, badge, color, credentialId, featured, status } = parsed.data;
 
-    const existing = getCertifications().find((c) => c.code === code);
+    const existing = getCertifications(true).find((c) => c.code === code);
     if (existing) {
       return NextResponse.json({ error: "A certification with this code already exists" }, { status: 409 });
     }

@@ -23,7 +23,7 @@ interface BlogPostPageProps {
 export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
   const { slug } = await params;
   const post = getBlogPost(slug);
-  if (!post) return { title: "Post Not Found" };
+  if (!post || post.status === "draft") return { title: "Post Not Found" };
   return {
     title: post.title,
     description: post.description,

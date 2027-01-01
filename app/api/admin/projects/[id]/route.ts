@@ -18,7 +18,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
   try {
     const { id } = await params;
-    const existing = getProjects().find((p) => p.id === id);
+    const existing = getProjects(true).find((p) => p.id === id);
     if (!existing) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }

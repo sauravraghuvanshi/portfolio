@@ -19,7 +19,7 @@ interface CaseStudyPageProps {
 export async function generateMetadata({ params }: CaseStudyPageProps): Promise<Metadata> {
   const { slug } = await params;
   const caseStudy = getCaseStudy(slug);
-  if (!caseStudy) return { title: "Case Study Not Found" };
+  if (!caseStudy || caseStudy.status === "draft") return { title: "Case Study Not Found" };
   return {
     title: caseStudy.title,
     description: caseStudy.subtitle,
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: CaseStudyPageProps): Promise<
 export default async function CaseStudyPage({ params }: CaseStudyPageProps) {
   const { slug } = await params;
   const caseStudy = getCaseStudy(slug);
-  if (!caseStudy) notFound();
+  if (!caseStudy || caseStudy.status === "draft") notFound();
 
   const allCaseStudies = getAllCaseStudies();
   const currentIndex = allCaseStudies.findIndex((cs) => cs.slug === slug);

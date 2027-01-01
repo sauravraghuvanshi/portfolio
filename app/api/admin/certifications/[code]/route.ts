@@ -18,7 +18,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
   try {
     const { code } = await params;
-    const existing = getCertifications().find((c) => c.code === code);
+    const existing = getCertifications(true).find((c) => c.code === code);
     if (!existing) {
       return NextResponse.json({ error: "Certification not found" }, { status: 404 });
     }

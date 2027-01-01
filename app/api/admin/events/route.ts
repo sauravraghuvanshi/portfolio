@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
 
     const slug = slugify(title);
 
-    const existing = getEvent(slug);
+    const existing = getEvent(slug, true);
     if (existing) {
       return NextResponse.json({ error: "An event with this slug already exists" }, { status: 409 });
     }

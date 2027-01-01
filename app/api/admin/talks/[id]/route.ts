@@ -18,7 +18,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
 
   try {
     const { id } = await params;
-    const existing = getTalks().find((t) => t.id === id);
+    const existing = getTalks(true).find((t) => t.id === id);
     if (!existing) {
       return NextResponse.json({ error: "Talk not found" }, { status: 404 });
     }

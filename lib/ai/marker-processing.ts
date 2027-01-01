@@ -45,6 +45,11 @@ export function applyImage(markdown: string, marker: ImageMarker, url: string): 
   return markdown.replace(marker.raw, () => `![${alt}](${url})`);
 }
 
+/** The video ID in a YouTube link. A bare ID works too. */
+export function getYoutubeId(link: string): string | undefined {
+  return link.trim().match(/(?:[?&]v=|youtu\.be\/|\/(?:embed|live|shorts)\/|^)([\w-]{11})(?![\w-])/)?.[1];
+}
+
 const YOUTUBE_MARKER_RE = /\[YOUTUBE:\s*"([^"]+)"\s+"([^"]+)"\]/g;
 
 /**
@@ -54,9 +59,7 @@ const YOUTUBE_MARKER_RE = /\[YOUTUBE:\s*"([^"]+)"\s+"([^"]+)"\]/g;
  */
 export function convertYoutubeMarkers(markdown: string): string {
   return markdown.replace(YOUTUBE_MARKER_RE, (_match, url: string, title: string) => {
-    const videoId = url.match(
-      /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/
-    )?.[1];
+    const videoId = getYoutubeId(url);
     if (!videoId) return `[${title}](${url})`;
     return `<YouTubeEmbed videoId="${videoId}" title="${title}" width="100%"></YouTubeEmbed>`;
   });

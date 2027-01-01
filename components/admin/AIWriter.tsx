@@ -560,6 +560,7 @@ function buildSavePayloadFromReview(
     }
     case "talk":
       return {
+        id: fields.videoId,
         title: fields.title || payload.title,
         topic: fields.topic || payload.tags[0] || "",
         description: fields.description || payload.summary,

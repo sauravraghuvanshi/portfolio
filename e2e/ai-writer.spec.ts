@@ -6,6 +6,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { toPayload } from "@/lib/ai/draft-tool";
 import { applyImage, findImageMarkers } from "@/lib/ai/marker-processing";
+import type { AIWriterPayload } from "@/types/ai-writer";
 import { login } from "./admin";
 
 /** What the model hands over, including the leftovers real runs have contained. */
@@ -70,11 +71,11 @@ function gate() {
 }
 
 /** Answer the chat request with a finished draft, the way the route streams it. */
-async function stubWriter(page: Page, title: string) {
+async function stubWriter(page: Page, draft: AIWriterPayload) {
   const parts = [
     { type: "start" },
     { type: "data-status", data: { phase: "writing", words: 900 }, transient: true },
-    { type: "data-draft", id: "draft", data: toPayload("blog", delivered(title)) },
+    { type: "data-draft", id: "draft", data: draft },
     { type: "finish" },
   ];
   await page.route("**/api/admin/ai-writer", (route) =>
@@ -87,14 +88,36 @@ async function stubWriter(page: Page, title: string) {
   await page.route("**/api/admin/reindex", (route) => route.abort());
 }
 
-/** Ask for a blog post the way an author does, and wait for it to open in the editor. */
-async function writeBlogPost(page: Page, slug: string) {
+/** Pick a content type and send a brief, the way an author does. */
+async function sendBrief(page: Page, type: RegExp) {
   await page.goto("/admin/ai-writer");
-  await page.getByRole("button", { name: /Blog Post/ }).click();
+  await page.getByRole("button", { name: type }).click();
   await page.locator("[data-ai-writer-input]").fill("Where a small team should start with AI");
   await page.locator("[data-ai-writer-input]").press("Enter");
+}
+
+async function writeBlogPost(page: Page, slug: string) {
+  await sendBrief(page, /Blog Post/);
   await page.waitForURL(`**/admin/blog/${slug}/edit**`, { timeout: 60_000 });
 }
+
+test("a talk is saved under the video ID in its YouTube link", async ({ page }) => {
+  await login(page);
+  await stubWriter(page, toPayload("talk", { title: "E2E talk", summary: "About AI.", tags: ["AI"], sources: [], notes: [] }));
+  let saved: unknown;
+  await page.route("**/api/admin/talks", (route) => {
+    saved = route.request().postDataJSON();
+    return route.fulfill({ status: 500, json: { error: "Not saved in tests" } });
+  });
+
+  await sendBrief(page, /^Talk/);
+  await page.getByRole("button", { name: "Save as Talk" }).click();
+  const confirm = page.getByRole("button", { name: "Confirm & Save" });
+  await expect(confirm).toBeDisabled();
+  await page.getByPlaceholder(/youtube\.com/).fill("https://youtu.be/Wb4nzibutiM?si=share");
+  await confirm.click();
+  await expect.poll(() => saved).toMatchObject({ id: "Wb4nzibutiM", title: "E2E talk" });
+});
 
 test.describe("finished blog post", () => {
   test.setTimeout(120_000);
@@ -108,7 +131,7 @@ test.describe("finished blog post", () => {
     const slug = title.toLowerCase().replaceAll(" ", "-");
     slugs.push(slug);
     await login(page);
-    await stubWriter(page, title);
+    await stubWriter(page, toPayload("blog", delivered(title)));
 
     const images = gate();
     const requested: string[] = [];
@@ -151,7 +174,7 @@ test.describe("finished blog post", () => {
     const slug = title.toLowerCase().replaceAll(" ", "-");
     slugs.push(slug);
     await login(page);
-    await stubWriter(page, title);
+    await stubWriter(page, toPayload("blog", delivered(title)));
     const images = gate();
     const rewrite = gate();
     await page.route("**/api/admin/ai-writer/generate-image", async (route) => {
@@ -190,7 +213,7 @@ test.describe("finished blog post", () => {
     slugs.push(slug, `${slug}-2`);
     writeFileSync(`content/blog/${slug}.mdx`, `---\ntitle: ${title}\nslug: ${slug}\nstatus: draft\n---\nOriginal\n`);
     await login(page);
-    await stubWriter(page, title);
+    await stubWriter(page, toPayload("blog", delivered(title)));
     await page.route("**/api/admin/ai-writer/generate-image", (route) => route.abort());
 
     await writeBlogPost(page, `${slug}-2`);
