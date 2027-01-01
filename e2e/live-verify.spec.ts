@@ -3,16 +3,9 @@
  * Usage: BASE_URL=https://saurav-portfolio.azurewebsites.net npx playwright test e2e/live-verify.spec.ts --reporter=list
  */
 import { test, expect, type Page } from "@playwright/test";
+import { login } from "./admin";
 
 const BASE = process.env.BASE_URL ?? "https://saurav-portfolio.azurewebsites.net";
-
-async function login(page: Page) {
-  await page.goto(`${BASE}/admin/login`);
-  await page.fill('input[name="username"]', "saurav");
-  await page.fill('input[name="password"]', "Admin@Portfolio2024");
-  await page.click('button[type="submit"]');
-  await page.waitForURL(`${BASE}/admin`, { timeout: 20_000 });
-}
 
 /** Click a content-type card button by matching the first <p> label exactly. */
 async function clickContentTypeCard(page: Page, label: string) {
@@ -113,10 +106,11 @@ test("decisions: ADR cards load, WAF filter chips work, drawer opens", async ({ 
 });
 
 // ---------------------------------------------------------------------------
-// 3. AI Writer — select "Talk", verify compact JSON output
+// 3. AI Writer — select "Talk", verify the entry is readable text
 // ---------------------------------------------------------------------------
-test("ai-writer: talk type produces compact JSON, no bodyMarkdown", async ({ page }) => {
-  await login(page);
+test("ai-writer: talk type produces a readable entry, not JSON", async ({ page }) => {
+  test.setTimeout(240_000); // a real model run
+  await login(page, BASE);
   await page.goto(`${BASE}/admin/ai-writer`, { waitUntil: "domcontentloaded" });
 
   await clickContentTypeCard(page, "Talk");
@@ -129,7 +123,7 @@ test("ai-writer: talk type produces compact JSON, no bodyMarkdown", async ({ pag
 
   const bodyText = await page.locator("div.ai-message-content").last().innerText();
   expect(bodyText).toMatch(/topic|title|format|highlights|agenda|abstract/i);
-  expect(bodyText).not.toMatch(/bodyMarkdown/);
+  expect(bodyText).not.toMatch(/bodyMarkdown|"title":/);
 });
 
 // ---------------------------------------------------------------------------
@@ -139,7 +133,7 @@ test("ai-writer: ReviewModal opens on Save click", async ({ page }) => {
   // Playwright's TestDetails arg accepts only `annotation`/`tag` — per-test
   // timeouts go through setTimeout(). Generation + save can take minutes.
   test.setTimeout(480_000);
-  await login(page);
+  await login(page, BASE);
   await page.goto(`${BASE}/admin/ai-writer`, { waitUntil: "domcontentloaded" });
 
   // Use "Talk" type. Provide ALL required fields in the AI's own template format
@@ -169,11 +163,11 @@ test("ai-writer: ReviewModal opens on Save click", async ({ page }) => {
   await page.waitForFunction(() => !document.querySelector(".animate-spin"), { timeout: 120_000 });
   await page.waitForTimeout(1_500);
 
+  // ContentPreview shows "Save as Talk" in the right panel once the entry is delivered
+  const saveBtn = page.locator("button").filter({ hasText: /Save as/i }).first();
+
   // If AI still asked questions despite comprehensive input, answer and trigger generation
-  const msgs = await page.locator("div.ai-message-content").all();
-  const lastMsgText = await msgs[msgs.length - 1].innerText();
-  if (!lastMsgText.includes("```json")) {
-    // Provide the structured answer in the template format shown by the AI
+  if (!(await saveBtn.isVisible())) {
     await page.fill(
       "[data-ai-writer-input]",
       "Please generate the talk entry now using all the information I provided above."
@@ -182,8 +176,6 @@ test("ai-writer: ReviewModal opens on Save click", async ({ page }) => {
     await waitForStreamingComplete(page, 240_000);
   }
 
-  // ContentPreview renders "Save as Talk" button in the right panel once JSON is extracted
-  const saveBtn = page.locator("button").filter({ hasText: /Save as/i }).first();
   await saveBtn.scrollIntoViewIfNeeded().catch(() => {});
   await expect(saveBtn).toBeVisible({ timeout: 60_000 });
   await saveBtn.click();
@@ -196,7 +188,7 @@ test("ai-writer: ReviewModal opens on Save click", async ({ page }) => {
 // 5. Tech Radar admin draft/publish cycle
 // ---------------------------------------------------------------------------
 test("tech-radar admin: CRUD cycle — create draft, publish, delete", async ({ page }) => {
-  await login(page);
+  await login(page, BASE);
   await page.goto(`${BASE}/admin/tech-radar/new`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("input[placeholder*='Azure Container Apps']", { timeout: 10_000 });
 
@@ -247,7 +239,7 @@ test("tech-radar admin: CRUD cycle — create draft, publish, delete", async ({ 
 
 test("decisions admin: draft is hidden from /decisions, publish reveals it", async ({ page }) => {
   test.setTimeout(180_000);
-  await login(page);
+  await login(page, BASE);
 
   // ADR ids derive from the number, so pick a high one the real records never use.
   const number = 900 + (Date.now() % 90);
