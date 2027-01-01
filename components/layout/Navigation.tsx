@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, Moon, Sun, Search, ChevronDown, Sparkles } from "lucide-react";
+import { JOB_TITLE } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 type NavLink = {
@@ -272,14 +273,14 @@ export default function Navigation() {
           <Link
             href="/"
             className="flex items-center gap-2 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 rounded-lg"
-            aria-label="Saurav Raghuvanshi — Digital Cloud Solution Architect, go to home"
+            aria-label={`Saurav Raghuvanshi — ${JOB_TITLE}, go to home`}
           >
             <div className="relative w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center text-white font-bold text-sm shadow-glow group-hover:shadow-glow-strong transition-shadow">
               SR
             </div>
             <span className="font-semibold text-slate-900 dark:text-white hidden sm:block">
               Saurav Raghuvanshi
-              <span className="block text-xs text-slate-500 dark:text-slate-400 font-normal leading-none">Cloud Architect · Microsoft</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400 font-normal leading-none">Solution Engineer · Microsoft</span>
             </span>
           </Link>
 

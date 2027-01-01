@@ -5,6 +5,7 @@ import { motion, AnimatePresence, useScroll, useTransform, useReducedMotion, typ
 import Link from "next/link";
 import { ArrowRight, Download, Mail, Github, Linkedin, Twitter, Calendar } from "lucide-react";
 import ImageWithShimmer from "@/components/ui/ImageWithShimmer";
+import { JOB_TITLE } from "@/lib/constants";
 
 interface HeroProps {
   headshot?: string;
@@ -119,7 +120,7 @@ export default function Hero({ headshot }: HeroProps) {
 
             {/* Sub-headline */}
             <motion.p variants={itemVariants} className="text-xl sm:text-2xl text-slate-700 dark:text-slate-200 font-semibold mb-3">
-              Saurav Raghuvanshi · Digital Cloud Solution Architect @ Microsoft
+              Saurav Raghuvanshi · {JOB_TITLE} @ Microsoft
             </motion.p>
 
             {/* Value prop */}
@@ -189,7 +190,7 @@ export default function Hero({ headshot }: HeroProps) {
                 <div className="relative w-64 h-64 sm:w-72 sm:h-72 lg:w-80 lg:h-80 xl:w-96 xl:h-96">
                   <ImageWithShimmer
                     src={headshot.replace(/(\.[a-z]+)$/i, "-light.png")}
-                    alt="Saurav Raghuvanshi — Digital Cloud Solution Architect at Microsoft"
+                    alt={`Saurav Raghuvanshi — ${JOB_TITLE} at Microsoft`}
                     fill
                     priority
                     className="object-contain drop-shadow-2xl"

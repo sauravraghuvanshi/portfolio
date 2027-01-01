@@ -12,6 +12,7 @@
     "lint": "eslint",
     "audit": "node scripts/audit.mjs",
     "build-rag": "node scripts/build-portfolio-rag.mjs",
+    "build:resume": "node scripts/build-resume.mjs",
     "sync:docs": "node scripts/sync-docs.mjs",
     "verify:local": "node scripts/verify-local.mjs",
     "verify:live": "node scripts/verify-live.mjs",

@@ -9,7 +9,7 @@ import CommandPalette from "@/components/ui/CommandPalette";
 import ChatBubble from "@/components/chat/ChatBubble";
 import type { SearchItem } from "@/components/ui/CommandPalette";
 import { PersonSchema, WebSiteSchema } from "@/components/JsonLd";
-import { SITE_URL } from "@/lib/constants";
+import { JOB_TITLE, SITE_URL } from "@/lib/constants";
 import { getAllBlogPosts, getAllCaseStudies, getProjects, getTalks, getEvents, getProfile } from "@/lib/content";
 import AppInsightsProvider from "@/components/AppInsightsProvider";
 import PageViewTracker from "@/components/PageViewTracker";
@@ -18,13 +18,13 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Saurav Raghuvanshi — Digital Cloud Solution Architect @ Microsoft",
+    default: `Saurav Raghuvanshi — ${JOB_TITLE} @ Microsoft`,
     template: "%s | Saurav Raghuvanshi",
   },
   description:
-    "Digital Cloud Solution Architect at Microsoft helping high-growth startups and unicorns build AI-powered, cloud-native platforms at scale. Azure · Generative AI · Cloud-Native.",
+    `${JOB_TITLE} at Microsoft helping high-growth startups and unicorns build AI-powered, cloud-native platforms at scale. Azure · Generative AI · Cloud-Native.`,
   keywords: [
-    "Digital Cloud Solution Architect",
+    JOB_TITLE,
     "Microsoft Azure",
     "Generative AI",
     "Cloud-Native",
@@ -41,24 +41,24 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: SITE_URL,
-    siteName: "Saurav Raghuvanshi — Digital Cloud Solution Architect @ Microsoft",
-    title: "Saurav Raghuvanshi — Digital Cloud Solution Architect @ Microsoft",
+    siteName: `Saurav Raghuvanshi — ${JOB_TITLE} @ Microsoft`,
+    title: `Saurav Raghuvanshi — ${JOB_TITLE} @ Microsoft`,
     description:
-      "Digital Cloud Solution Architect at Microsoft. Helping high-growth startups and unicorns build AI-powered, cloud-native platforms at scale.",
+      `${JOB_TITLE} at Microsoft. Helping high-growth startups and unicorns build AI-powered, cloud-native platforms at scale.`,
     images: [
       {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "Saurav Raghuvanshi — Digital Cloud Solution Architect @ Microsoft",
+        alt: `Saurav Raghuvanshi — ${JOB_TITLE} @ Microsoft`,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Saurav Raghuvanshi — Digital Cloud Solution Architect @ Microsoft",
+    title: `Saurav Raghuvanshi — ${JOB_TITLE} @ Microsoft`,
     description:
-      "Digital Cloud Solution Architect at Microsoft. Helping high-growth startups and unicorns build AI-powered, cloud-native platforms at scale.",
+      `${JOB_TITLE} at Microsoft. Helping high-growth startups and unicorns build AI-powered, cloud-native platforms at scale.`,
     creator: "@sraghuvanshi",
     images: ["/og-image.png"],
   },

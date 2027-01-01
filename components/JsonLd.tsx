@@ -1,5 +1,5 @@
 ﻿import { getProfile, getCertifications } from "@/lib/content";
-import { SITE_URL } from "@/lib/constants";
+import { JOB_TITLE, SITE_URL } from "@/lib/constants";
 
 export function PersonSchema() {
   const profile = getProfile();
@@ -62,9 +62,9 @@ export function WebSiteSchema() {
     "@type": "WebSite",
     "@id": `${SITE_URL}/#website`,
     url: SITE_URL,
-    name: "Saurav Raghuvanshi — Digital Cloud Solution Architect @ Microsoft",
+    name: `Saurav Raghuvanshi — ${JOB_TITLE} @ Microsoft`,
     description:
-      "Portfolio and case studies of Saurav Raghuvanshi, Digital Cloud Solution Architect at Microsoft",
+      `Portfolio and case studies of Saurav Raghuvanshi, ${JOB_TITLE} at Microsoft`,
     publisher: {
       "@id": `${SITE_URL}/#person`,
     },

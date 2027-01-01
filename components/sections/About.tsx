@@ -44,7 +44,7 @@ export default function About({ summary, aboutLong, whatImKnownFor, headshot, ye
               About
             </p>
             <h2 id="about-heading" className="heading-lg text-slate-900 dark:text-white mb-6">
-              Cloud Architect &amp;{" "}
+              Solution Engineer &amp;{" "}
               <span className="gradient-text">AI Enabler at Microsoft</span>
             </h2>
             <p className="body-lg mb-6">{summary}</p>

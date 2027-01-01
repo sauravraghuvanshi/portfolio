@@ -10,14 +10,15 @@ import Speaking from "@/components/sections/Speaking";
 import FeaturedTalks from "@/components/sections/FeaturedTalks";
 import Certifications from "@/components/sections/Certifications";
 import Contact from "@/components/sections/Contact";
+import { JOB_TITLE } from "@/lib/constants";
 import type { Metadata } from "next";
 
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Saurav Raghuvanshi — Digital Cloud Solution Architect @ Microsoft",
+  title: `Saurav Raghuvanshi — ${JOB_TITLE} @ Microsoft`,
   description:
-    "Digital Cloud Solution Architect at Microsoft helping high-growth startups and unicorns build AI-powered, cloud-native platforms at scale. Azure · Generative AI · Agentic AI.",
+    `${JOB_TITLE} at Microsoft helping high-growth startups and unicorns build AI-powered, cloud-native platforms at scale. Azure · Generative AI · Agentic AI.`,
 };
 
 interface ExperienceEntry {

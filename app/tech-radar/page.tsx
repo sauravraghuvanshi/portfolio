@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BreadcrumbListSchema } from "@/components/JsonLd";
+import { JOB_TITLE } from "@/lib/constants";
 import { getTechRadar } from "@/lib/content";
 import TechRadar from "@/components/sections/TechRadar";
 
@@ -8,14 +9,14 @@ export const revalidate = 60;
 export const metadata: Metadata = {
   title: "Tech Radar — Saurav Raghuvanshi",
   description:
-    "My current opinions on 50+ cloud, AI, and platform technologies — Adopt, Trial, Assess, and Hold. A ThoughtWorks-style tech radar from a Microsoft Cloud Solution Architect.",
+    `My current opinions on cloud, AI, and platform technologies — Adopt, Trial, Assess, and Hold. A ThoughtWorks-style tech radar from a ${JOB_TITLE} at Microsoft.`,
   alternates: { canonical: "/tech-radar" },
   openGraph: {
     type: "website",
     url: "/tech-radar",
     title: "Tech Radar — Saurav Raghuvanshi",
     description:
-      "Adopt · Trial · Assess · Hold. A working architect's opinions on Azure, AI, languages, and platform tools.",
+      "Adopt · Trial · Assess · Hold. A working engineer's opinions on Azure, AI, languages, and platform tools.",
     images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Saurav Raghuvanshi — Tech Radar" }],
   },
   twitter: {

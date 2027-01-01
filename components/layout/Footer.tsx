@@ -1,5 +1,6 @@
 ﻿import Link from "next/link";
 import { Github, Linkedin, Mail, Twitter, ExternalLink } from "lucide-react";
+import { JOB_TITLE } from "@/lib/constants";
 
 interface FooterLink {
   label: string;
@@ -47,11 +48,11 @@ export default function Footer() {
               </div>
               <div>
                 <p className="font-semibold text-white">Saurav Raghuvanshi</p>
-                <p className="text-xs text-slate-500">Digital Cloud Solution Architect · Microsoft</p>
+                <p className="text-xs text-slate-500">{JOB_TITLE} · Microsoft</p>
               </div>
             </div>
             <p className="text-sm leading-relaxed max-w-sm mb-6">
-              Microsoft Digital Cloud Solution Architect helping high-growth startups and unicorns build AI-powered, cloud-native platforms on Azure. Available for speaking engagements, collaborations, and consulting.
+              {JOB_TITLE} at Microsoft helping high-growth startups and unicorns build AI-powered, cloud-native platforms on Azure. Available for speaking engagements, collaborations, and consulting.
             </p>
             <div className="flex items-center gap-2">
               {socialLinks.map(({ label, href, icon: Icon }) => (

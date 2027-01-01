@@ -22,7 +22,7 @@ _Last synced: 2026-08-09_
 
 
 ## Project
-- **Owner:** Saurav Raghuvanshi (Digital Cloud Solution Architect @ Microsoft)
+- **Owner:** Saurav Raghuvanshi (Digital Solution Engineer @ Microsoft)
 - **Stack:** Next.js 16 App Router · TypeScript · Tailwind v4 · Framer Motion
 - **Live:** https://saurav-portfolio.azurewebsites.net
 - **Repo:** https://github.com/sauravraghuvanshi/portfolio

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     url: "/architecture",
     title: "Built on Azure — Portfolio Architecture — Saurav Raghuvanshi",
     description:
-      "Azure App Service · AI Foundry RAG chatbot · Blob Storage · Application Insights · GitHub Actions CI/CD. A cloud architect's own infrastructure, fully documented.",
+      "Azure App Service · AI Foundry RAG chatbot · Blob Storage · Application Insights · GitHub Actions CI/CD. A solution engineer's own infrastructure, fully documented.",
     images: [
       {
         url: "/og-image.png",

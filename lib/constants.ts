@@ -1,5 +1,8 @@
 export const SITE_URL = "https://saurav-portfolio.azurewebsites.net";
 
+/** Shown across the site. Keep it in step with `title` in content/profile.json. */
+export const JOB_TITLE = "Digital Solution Engineer";
+
 export const BLOG_CATEGORIES = [
   "General",
   "Azure",

@@ -1,6 +1,6 @@
 ﻿{
   "name": "Saurav Raghuvanshi",
-  "title": "Digital Cloud Solution Architect",
+  "title": "Digital Solution Engineer",
   "company": "Microsoft",
   "headshot": "/images/headshot.jpg",
   "subtitle": "Azure · Generative AI · Cloud-Native · Startups & Unicorns",
@@ -15,7 +15,7 @@
     "twitter": "https://x.com/Saurav_Raghu",
     "calendly": "https://outlook.office.com/bookwithme/user/7724061ce7fa4a87acfd23b2dbaf800a@microsoft.com/meetingtype/ojiCbqKOdUCmNTWtPZFSnQ2?anonymous&ismsaljsauthenabled&ep=mlink"
   },
-  "summary": "I'm a Digital Cloud Solution Architect at Microsoft, helping high-growth startups and unicorns harness the power of cloud and AI to build scalable, secure, and innovative solutions. My mission is to simplify complexity, accelerate value, and enable customers to achieve their boldest ambitions through technology.",
+  "summary": "I'm a Digital Solution Engineer at Microsoft, helping high-growth startups and unicorns harness the power of cloud and AI to build scalable, secure, and innovative solutions. My mission is to simplify complexity, accelerate value, and enable customers to achieve their boldest ambitions through technology.",
   "aboutLong": "I specialize in designing cloud-native architectures and infusing AI into products to unlock new possibilities—from improving operational efficiency to creating intelligent, adaptive experiences. By combining technical depth with a growth mindset, I partner with founders and engineering leaders to modernize platforms, optimize investments, and drive long-term success.\n\nBeyond customer engagements, I'm passionate about thought leadership and community building. I've led initiatives like Code Without Barriers and Azure Developer Community India, mentored developers, and delivered sessions on AI and cloud transformation. I believe diversity and inclusion fuel innovation—and I strive to create impact that goes beyond technology.",
   "missionStatement": "To simplify cloud and AI complexity, accelerate business value, and enable ambitious founders and engineering teams to build secure, scalable, and innovative products.",
   "primaryCTA": "Let's build scalable, AI-powered cloud platforms together",
@@ -112,22 +112,38 @@
   "experience": [
     {
       "company": "Microsoft",
-      "role": "Digital Cloud Solution Architect",
-      "period": "Current",
-      "startDate": "2025-11",
+      "role": "Digital Solution Engineer",
+      "period": "Sep 2026 – Present",
+      "startDate": "2026-09",
       "endDate": null,
       "icon": "rocket",
-      "summary": "Partnering with startups & unicorns to architect scalable, AI-powered cloud-native platforms on Azure.",
+      "summary": "Promoted within the same team to a broader scope, partnering with startups & unicorns to architect scalable, AI-powered cloud-native platforms on Azure.",
+      "technologies": ["Azure", "Agentic AI", "Generative AI", "Well-Architected Framework", "Hybrid & Multi-Cloud"],
+      "highlights": [
+        "Architect and modernize cloud-native platforms for high-growth startups and digital natives",
+        "Design secure, scalable Azure solutions aligned to measurable business outcomes",
+        "Guide customers on AI adoption, cloud optimization, and platform modernization",
+        "Act as a trusted technical partner for founders and engineering leaders"
+      ]
+    },
+    {
+      "company": "Microsoft",
+      "role": "Digital Cloud Solution Architect",
+      "period": "Nov 2025 – Aug 2026",
+      "startDate": "2025-11",
+      "endDate": "2026-08",
+      "icon": "briefcase",
+      "summary": "Partnered with startups & unicorns to architect scalable, AI-powered cloud-native platforms on Azure.",
       "technologies": ["Azure", "Agentic AI", "Generative AI", "Well-Architected Framework", "Hybrid & Multi-Cloud"],
       "stats": [
         { "value": "80+", "label": "Startups Empowered" },
         { "value": "3x", "label": "Avg Cloud ROI" }
       ],
       "highlights": [
-        "Architect and modernize cloud-native platforms for high-growth startups and digital natives",
-        "Design secure, scalable Azure solutions aligned to measurable business outcomes",
-        "Guide customers on AI adoption, cloud optimization, and platform modernization",
-        "Act as a trusted technical partner for founders and engineering leaders"
+        "Architected and modernized cloud-native platforms for high-growth startups and digital natives",
+        "Designed secure, scalable Azure solutions aligned to measurable business outcomes",
+        "Guided customers on AI adoption, cloud optimization, and platform modernization",
+        "Acted as a trusted technical partner for founders and engineering leaders"
       ]
     },
     {
@@ -195,6 +211,16 @@
         "Authored comprehensive PRDs and coordinated across engineering, UX, and content teams for new cloud product features",
         "Conducted market research and competitor analysis, helping position Whizlabs as a leading Azure certification provider"
       ]
+    }
+  ],
+  "education": [
+    {
+      "degree": "Bachelor of Technology",
+      "field": "Minor in Computer Science with Specialization in Cloud Computing and Virtualization Technology",
+      "school": "University of Petroleum and Energy Studies",
+      "location": "Dehradun, India",
+      "year": 2022,
+      "score": "8.49"
     }
   ],
   "research": [

@@ -1,6 +1,7 @@
 import { getProfile, getCertifications } from "@/lib/content";
 import { Download, MapPin, Mail, Linkedin, Github, GraduationCap, BookOpen, Users } from "lucide-react";
 import CareerTimeline from "@/components/sections/CareerTimeline";
+import { JOB_TITLE } from "@/lib/constants";
 import type { Metadata } from "next";
 
 export const revalidate = 60;
@@ -8,20 +9,20 @@ export const revalidate = 60;
 export const metadata: Metadata = {
   title: "Resume",
   description:
-    "Resume of Saurav Raghuvanshi, Digital Cloud Solution Architect at Microsoft — Azure, Generative AI, Cloud-Native architecture, 10 certifications.",
+    `Resume of Saurav Raghuvanshi, ${JOB_TITLE} at Microsoft — Azure, Generative AI, Cloud-Native architecture, 12 certifications.`,
   alternates: { canonical: "/resume" },
   openGraph: {
     type: "profile",
     url: "/resume",
     title: "Resume — Saurav Raghuvanshi",
     description:
-      "Digital Cloud Solution Architect at Microsoft — Azure, Generative AI, Cloud-Native architecture.",
+      `${JOB_TITLE} at Microsoft — Azure, Generative AI, Cloud-Native architecture.`,
     images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Saurav Raghuvanshi — Resume" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Resume — Saurav Raghuvanshi",
-    description: "Digital Cloud Solution Architect at Microsoft.",
+    description: `${JOB_TITLE} at Microsoft.`,
     images: ["/og-image.png"],
   },
 };

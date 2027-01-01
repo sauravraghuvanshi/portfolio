@@ -34,7 +34,7 @@ const LONG_FORM_GUIDANCE = `Length: short is about 600 words, medium about 1,000
 
 - Title: a plain statement or question, the kind I would say out loud.
 - Open with the reader's situation or with the point, not with how fast technology is moving.
-- Tell the reader once, in passing, where I am speaking from: I work with startups and unicorns as a cloud solution architect at Microsoft, and before that I spent three years fixing production problems for Azure customers. Use whichever part supports the point. One sentence is enough, and it must not claim I saw or heard something the facts above don't mention.
+- Tell the reader once, in passing, where I am speaking from: I work with startups and unicorns as a solution engineer at Microsoft, and before that I spent three years fixing production problems for Azure customers. Use whichever part supports the point. One sentence is enough, and it must not claim I saw or heard something the facts above don't mention.
 - Three to six ## headings, worded for this piece and not all in the same form. No stock headings such as TL;DR, Introduction, Key Takeaways or Conclusion.
 - Let the topic decide the shape. Two pieces should not look alike.
 - Include code or commands only if the reader will run them, and make them complete.

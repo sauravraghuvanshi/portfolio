@@ -22,7 +22,7 @@
 
 Most developer portfolios are a résumé with a nicer font. This one is a small product.
 
-It's the personal site of **Saurav Raghuvanshi**, a Digital Cloud Solution Architect at Microsoft — but the interesting part is what sits behind it:
+It's the personal site of **Saurav Raghuvanshi**, a Digital Solution Engineer at Microsoft — but the interesting part is what sits behind it:
 
 - **Nothing here is hardcoded.** Every project, talk, blog post, case study, certification, architecture decision and tech-radar entry is editable from a password-protected admin panel that writes to the server's persistent storage. Publishing doesn't require a commit or a redeploy.
 - **The chatbot actually knows things.** It answers questions about the owner's background using retrieval over that same content, so it stays accurate as the content changes.
@@ -312,7 +312,7 @@ The **content is not.** Everything under `content/` and the images in `public/` 
 
 ## Connect
 
-**Saurav Raghuvanshi** — Digital Cloud Solution Architect @ Microsoft · Bengaluru, India
+**Saurav Raghuvanshi** — Digital Solution Engineer @ Microsoft · Bengaluru, India
 
 [Website](https://saurav-portfolio.azurewebsites.net) · [LinkedIn](https://www.linkedin.com/in/sauravraghuvanshi/) · [GitHub](https://github.com/sauravraghuvanshi) · [X/Twitter](https://x.com/Saurav_Raghu)
 

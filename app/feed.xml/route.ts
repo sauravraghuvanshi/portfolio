@@ -1,6 +1,6 @@
 import { Feed } from "feed";
 import { getAllBlogPosts } from "@/lib/content";
-import { SITE_URL } from "@/lib/constants";
+import { JOB_TITLE, SITE_URL } from "@/lib/constants";
 
 export async function GET() {
   const posts = getAllBlogPosts();
@@ -8,7 +8,7 @@ export async function GET() {
   const feed = new Feed({
     title: "Saurav Raghuvanshi — Cloud Architecture & AI Blog",
     description:
-      "Insights on Azure architecture, generative AI, cloud-native platforms, and startup engineering from a Digital Cloud Solution Architect at Microsoft.",
+      `Insights on Azure architecture, generative AI, cloud-native platforms, and startup engineering from a ${JOB_TITLE} at Microsoft.`,
     id: SITE_URL,
     link: SITE_URL,
     language: "en",
