@@ -7,18 +7,16 @@ export const CONTENT_TYPES: Record<AIContentType, ContentTypeConfig> = {
     description: "Write blog posts and technical articles",
     icon: "FileText",
     requiredQuestions: [
-      "Topic + target audience",
-      "Goal (teach / opinion / how-to / architecture guidance)",
-      "Key points to cover (bullets)",
-      "Technologies involved (Azure services)",
-      "Desired length (short/medium/long)",
+      "The topic, or a link you want to respond to",
+      "What a founder or CTO should do differently after reading it",
     ],
     optionalQuestions: [
-      "Any customer story (optional, anonymised)",
-      "Call-to-action (what reader should do next)",
+      "A real example, number or story from your own work to build on",
+      "Length: short, medium or long",
     ],
     saveable: true,
     saveEndpoint: "/api/admin/blog",
+    longForm: true,
   },
   "case-study": {
     key: "case-study",
@@ -45,6 +43,7 @@ export const CONTENT_TYPES: Record<AIContentType, ContentTypeConfig> = {
     ],
     saveable: true,
     saveEndpoint: "/api/admin/case-studies",
+    longForm: true,
   },
   project: {
     key: "project",
@@ -166,6 +165,13 @@ export const CONTENT_TYPES: Record<AIContentType, ContentTypeConfig> = {
     saveEndpoint: "/api/admin/tech-radar",
   },
 };
+
+/** What the author is asked for: shown when a chat starts, and used by the writer when something is missing. */
+export function listQuestions({ requiredQuestions, optionalQuestions }: ContentTypeConfig): string {
+  return [...requiredQuestions, ...optionalQuestions.map((q) => `${q} (optional)`)]
+    .map((q) => `- ${q}`)
+    .join("\n");
+}
 
 export function getContentTypeConfig(type: AIContentType): ContentTypeConfig {
   return CONTENT_TYPES[type];

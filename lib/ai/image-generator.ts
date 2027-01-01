@@ -2,8 +2,7 @@
  * image-generator.ts
  *
  * Generates images via Azure OpenAI (gpt-image-2 / gpt-image-1 / dall-e-3) and uploads
- * them to Azure Blob Storage. Used by the AI Writer to auto-populate
- * [GENERATE_IMAGE: "..."] markers in generated content.
+ * them to Azure Blob Storage for AI Writer drafts.
  *
  * The image model is deployed on a SEPARATE Azure OpenAI resource from the chat model:
  *   - AZURE_OPENAI_IMAGE_ENDPOINT  → image resource endpoint
@@ -25,40 +24,6 @@ export interface GeneratedImage {
   url: string;       // Azure Blob Storage public URL
   prompt: string;    // Original DALL-E prompt
   revisedPrompt?: string;
-}
-
-export interface ImageMarker {
-  placeholder: string;  // The full [GENERATE_IMAGE: "..."] string
-  prompt: string;       // The extracted prompt text
-}
-
-/**
- * Convert [MERMAID]...[/MERMAID] markers to proper ```mermaid code fences.
- * The LLM uses markers because triple backticks inside a JSON string
- * conflict with the outer ```json code fence in the response.
- */
-export function convertMermaidMarkers(markdown: string): string {
-  return markdown.replace(
-    /\[MERMAID\]([\s\S]*?)\[\/MERMAID\]/g,
-    (_match, content: string) => {
-      // Sanitize <br/> tags that LLMs put in Mermaid node labels
-      const sanitized = content.trim().replace(/<br\s*\/?>/gi, " ");
-      return "```mermaid\n" + sanitized + "\n```";
-    }
-  );
-}
-
-/**
- * Extract all [GENERATE_IMAGE: "prompt"] markers from markdown content.
- */
-export function extractImageMarkers(markdown: string): ImageMarker[] {
-  const markers: ImageMarker[] = [];
-  const regex = /\[GENERATE_IMAGE:\s*"([^"]+)"\]/g;
-  let match: RegExpExecArray | null;
-  while ((match = regex.exec(markdown)) !== null) {
-    markers.push({ placeholder: match[0], prompt: match[1] });
-  }
-  return markers;
 }
 
 /**
@@ -145,52 +110,4 @@ export async function generateAndUploadImage(
     console.error("[image-generator] Failed:", err);
     return null;
   }
-}
-
-/**
- * Process all [GENERATE_IMAGE: "..."] markers in a markdown string.
- * Generates each image, uploads to Blob Storage, and replaces markers
- * with real ![alt](url) markdown. Returns the processed markdown.
- *
- * Failed image generations are replaced with an HTML comment so the
- * author can add images manually.
- */
-export async function processImageMarkers(
-  markdown: string,
-  slug: string
-): Promise<{ processed: string; coverImageUrl: string | null }> {
-  const markers = extractImageMarkers(markdown);
-  if (markers.length === 0) {
-    return { processed: markdown, coverImageUrl: null };
-  }
-
-  let result = markdown;
-  let coverImageUrl: string | null = null;
-  let imageIndex = 0;
-
-  for (const marker of markers) {
-    const isCover = imageIndex === 0;
-    const blobPath = isCover
-      ? `blog/${slug}/cover-${Date.now()}.png`
-      : `blog/${slug}/img-${imageIndex}-${Date.now()}.png`;
-
-    const generated = await generateAndUploadImage(marker.prompt, blobPath);
-
-    if (generated) {
-      const altText = isCover ? "Cover image" : `Diagram ${imageIndex}`;
-      const replacement = `![${altText}](${generated.url})`;
-      result = result.replace(marker.placeholder, replacement);
-      if (isCover) coverImageUrl = generated.url;
-    } else {
-      // Replace with a comment so it doesn't break rendering
-      result = result.replace(
-        marker.placeholder,
-        `<!-- IMAGE: ${marker.prompt.slice(0, 80)} -->`
-      );
-    }
-
-    imageIndex++;
-  }
-
-  return { processed: result, coverImageUrl };
 }

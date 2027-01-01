@@ -1,25 +1,17 @@
-import { createUIMessageStreamResponse, createUIMessageStream } from "ai";
+import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
 import { auth } from "@/auth";
-import { buildSystemPrompt } from "@/lib/ai/system-prompt";
 import { CONTENT_TYPES } from "@/lib/ai/content-schemas";
-import { streamFoundryAgent } from "@/lib/ai/foundry-agent";
+import { draftTool, toPayload } from "@/lib/ai/draft-tool";
+import { buildSystemPrompt } from "@/lib/ai/system-prompt";
+import { streamWriter } from "@/lib/ai/writer";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
-import type { AIContentType } from "@/types/ai-writer";
+import type { AIContentType, WriterMessage, WriterStatus } from "@/types/ai-writer";
 import type { ChatMessage } from "@/types/foundry";
 
 export const maxDuration = 300; // 5 min
 
-/**
- * Returns the agent name for the AI Writer.
- * Uses AI_WRITER_AGENT_NAME if set; falls back to AZURE_FOUNDRY_AGENT_NAME.
- */
-function getAIWriterAgentName(): string {
-  return (
-    process.env.AI_WRITER_AGENT_NAME ||
-    process.env.AZURE_FOUNDRY_AGENT_NAME ||
-    ""
-  );
-}
+/** App Service closes a connection that stays silent for about four minutes; research can be quiet for a while. */
+const HEARTBEAT_MS = 15_000;
 
 export async function POST(req: Request) {
   const session = await auth();
@@ -33,56 +25,45 @@ export async function POST(req: Request) {
   const body = await req.json();
   const messages = body.messages as ChatMessage[];
   const contentType = body.contentType as AIContentType;
-
-  if (!contentType || !CONTENT_TYPES[contentType]) {
+  const config = CONTENT_TYPES[contentType];
+  if (!config) {
     return new Response("Invalid content type", { status: 400 });
   }
 
-  const agentName = getAIWriterAgentName();
-  if (!agentName) {
-    return new Response("AI Writer agent not configured", { status: 500 });
-  }
-
-  const schema = CONTENT_TYPES[contentType];
-  const systemPrompt = buildSystemPrompt({ contentType, schema });
-
-  // Override agent name for AI Writer (may use a stronger model)
-  const savedAgentName = process.env.AZURE_FOUNDRY_AGENT_NAME;
-  process.env.AZURE_FOUNDRY_AGENT_NAME = agentName;
-
-  const textId = `txt-${Date.now()}`;
-
-  const stream = createUIMessageStream({
+  const stream = createUIMessageStream<WriterMessage>({
     execute: async ({ writer }) => {
-      try {
-        writer.write({ type: "start", messageId: `msg-${Date.now()}` });
-        writer.write({ type: "start-step" });
-        writer.write({ type: "text-start", id: textId });
+      let status: WriterStatus = { phase: "thinking" };
+      const sendStatus = () => writer.write({ type: "data-status", data: status, transient: true });
+      sendStatus();
+      const heartbeat = setInterval(sendStatus, HEARTBEAT_MS);
 
-        // Stream agent text to client in real-time — no buffering
-        for await (const event of streamFoundryAgent(systemPrompt, messages, "ai-writer", true)) {
-          if (event.type === "text-delta") {
+      const textId = "reply";
+      let textOpen = false;
+      try {
+        for await (const event of streamWriter(
+          buildSystemPrompt(contentType, config),
+          messages,
+          draftTool(contentType)
+        )) {
+          if (event.type === "text") {
+            if (!textOpen) writer.write({ type: "text-start", id: textId });
+            textOpen = true;
             writer.write({ type: "text-delta", id: textId, delta: event.text });
+          } else if (event.type === "draft") {
+            writer.write({ type: "data-draft", id: "draft", data: toPayload(contentType, event.args) });
+          } else {
+            status = event.type === "writing" ? { phase: "writing", words: event.words } : { phase: "research" };
+            sendStatus();
           }
         }
-
-        writer.write({ type: "text-end", id: textId });
-        writer.write({ type: "finish-step" });
-        writer.write({ type: "finish" });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        console.error("[ai-writer] Stream error:", msg);
-        // Write the error as text so the client sees it
-        writer.write({ type: "text-delta", id: textId, delta: `\n\n**Error:** ${msg}` });
-        writer.write({ type: "text-end", id: textId });
-        writer.write({ type: "finish-step" });
-        writer.write({ type: "finish" });
+        if (textOpen) writer.write({ type: "text-end", id: textId });
       } finally {
-        // Restore original agent name
-        if (savedAgentName !== undefined) {
-          process.env.AZURE_FOUNDRY_AGENT_NAME = savedAgentName;
-        }
+        clearInterval(heartbeat);
       }
+    },
+    onError: (err) => {
+      console.error("[ai-writer] Stream error:", err);
+      return err instanceof Error ? err.message : "Something went wrong while writing. Please try again.";
     },
   });
 

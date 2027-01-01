@@ -2,30 +2,58 @@
 
 import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
-import { Bot, User, Loader2 } from "lucide-react";
-import type { UIMessage } from "@ai-sdk/react";
+import { Bot, FileText, User, Loader2 } from "lucide-react";
+import type { AIWriterPayload, WriterMessage, WriterStatus } from "@/types/ai-writer";
 
-/** Extract text content from a UIMessage's parts array. */
-export function getMessageText(msg: UIMessage): string {
+/** Extract text content from a message's parts array. */
+function getMessageText(msg: WriterMessage): string {
   return msg.parts
     .filter((p): p is { type: "text"; text: string } => p.type === "text")
     .map((p) => p.text)
     .join("");
 }
 
-interface ChatMessagesProps {
-  messages: UIMessage[];
-  isLoading: boolean;
+/** The finished piece a message delivered, if any. */
+export function getDraft(msg: WriterMessage | undefined): AIWriterPayload | null {
+  for (const part of msg?.parts ?? []) {
+    if (part.type === "data-draft") return part.data;
+  }
+  return null;
 }
 
-export default function ChatMessages({ messages, isLoading }: ChatMessagesProps) {
+function progressLabel(status: WriterStatus | null): string {
+  if (status?.phase === "research") return "Reading sources and your portfolio…";
+  if (status?.phase === "writing") return `Writing… about ${status.words} words so far`;
+  return "Thinking…";
+}
+
+interface ChatMessagesProps {
+  messages: WriterMessage[];
+  isLoading: boolean;
+  status: WriterStatus | null;
+  /** Articles open in their own editor; compact entries are reviewed in the side panel. */
+  opensInEditor: boolean;
+  isSaving: boolean;
+  saveError: string | null;
+  onOpenDraft: (draft: AIWriterPayload) => void;
+}
+
+export default function ChatMessages({
+  messages,
+  isLoading,
+  status,
+  opensInEditor,
+  isSaving,
+  saveError,
+  onOpenDraft,
+}: ChatMessagesProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages, isLoading]);
+  }, [messages, isLoading, status]);
 
   if (messages.length === 0) return null;
 
@@ -36,6 +64,8 @@ export default function ChatMessages({ messages, isLoading }: ChatMessagesProps)
     >
       {messages.map((msg) => {
         const text = getMessageText(msg);
+        const draft = getDraft(msg);
+        if (!text && !draft) return null;
         return (
           <motion.div
             key={msg.id}
@@ -60,11 +90,39 @@ export default function ChatMessages({ messages, isLoading }: ChatMessagesProps)
               }`}
             >
               {msg.role === "assistant" ? (
-                <div className="ai-message-content whitespace-pre-wrap">
-                  {formatAIMessage(text)}
-                </div>
+                text && (
+                  <div className="ai-message-content whitespace-pre-wrap">
+                    {formatAIMessage(text)}
+                  </div>
+                )
               ) : (
                 <p className="whitespace-pre-wrap">{text}</p>
+              )}
+              {draft && (
+                <div className={`flex items-start gap-2.5 ${text ? "mt-3 border-t border-slate-700 pt-3" : ""}`}>
+                  <FileText className="mt-0.5 h-4 w-4 flex-shrink-0 text-brand-400" />
+                  <div>
+                    <p className="font-semibold text-white">{draft.title}</p>
+                    <p className="text-xs text-slate-400">
+                      {!opensInEditor
+                        ? "Ready to review in the panel on the right."
+                        : isSaving
+                          ? "Saved as a draft. Opening it in the editor…"
+                          : "Your draft is ready."}
+                    </p>
+                    {opensInEditor && saveError && (
+                      <p className="mt-1 text-xs text-red-400">{saveError}</p>
+                    )}
+                    {opensInEditor && !isSaving && !isLoading && (
+                      <button
+                        onClick={() => onOpenDraft(draft)}
+                        className="mt-2 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-500"
+                      >
+                        Open in editor
+                      </button>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
 
@@ -88,8 +146,12 @@ export default function ChatMessages({ messages, isLoading }: ChatMessagesProps)
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-500/15 text-brand-400 flex-shrink-0">
             <Bot className="h-3.5 w-3.5" />
           </div>
-          <div className="rounded-2xl rounded-bl-md bg-slate-800 px-4 py-3">
+          <div
+            role="status"
+            className="flex items-center gap-2.5 rounded-2xl rounded-bl-md bg-slate-800 px-4 py-3 text-sm text-slate-300"
+          >
             <Loader2 className="h-4 w-4 animate-spin text-brand-400" />
+            {progressLabel(status)}
           </div>
         </motion.div>
       )}

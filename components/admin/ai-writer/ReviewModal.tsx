@@ -10,10 +10,7 @@ export interface ReviewModalFields {
   slug?: string;
   status?: "draft" | "published";
   tags?: string[];
-  // blog / case-study
   description?: string;
-  subtitle?: string;
-  category?: string[];
   featured?: boolean;
   // project
   techStack?: string[];
@@ -80,10 +77,8 @@ export default function ReviewModal({
   const [status, setStatus] = useState<"draft" | "published">("draft");
   const [featured, setFeatured] = useState(false);
 
-  // Blog / case-study
+  // Project / talk
   const [description, setDescription] = useState("");
-  const [subtitle, setSubtitle] = useState("");
-  const [category, setCategory] = useState("");
 
   // Project
   const [techStack, setTechStack] = useState("");
@@ -124,14 +119,6 @@ export default function ReviewModal({
     setFeatured(false);
 
     switch (contentType) {
-      case "blog":
-        setDescription(payload.summary || "");
-        setCategory((payload.tags || []).slice(0, 3).join(", "));
-        break;
-      case "case-study":
-        setSubtitle(payload.summary || "");
-        setCategory((payload.tags || []).slice(0, 2).join(", "));
-        break;
       case "project":
         setDescription(payload.summary || "");
         setTechStack((payload.tech || []).join("\n"));
@@ -180,22 +167,6 @@ export default function ReviewModal({
     };
 
     switch (contentType) {
-      case "blog":
-        return {
-          ...base,
-          description,
-          category: category.split(",").map((t) => t.trim()).filter(Boolean),
-          featured,
-          status,
-        };
-      case "case-study":
-        return {
-          ...base,
-          subtitle,
-          category: category.split(",").map((t) => t.trim()).filter(Boolean),
-          featured,
-          status,
-        };
       case "project":
         return {
           ...base,
@@ -240,16 +211,15 @@ export default function ReviewModal({
     );
   }
 
-  const modalTitle = {
-    blog: "Review & Save Blog Post",
-    "case-study": "Review & Save Case Study",
+  const titles: Partial<Record<AIContentType, string>> = {
     project: "Review & Save Project",
     talk: "Review & Save Talk",
     event: "Review & Save Event",
     adr: "Review & Save ADR",
     "tech-radar-entry": "Review & Save Radar Entry",
     social: "Review Post",
-  }[contentType] ?? "Review & Save";
+  };
+  const modalTitle = titles[contentType] ?? "Review & Save";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
@@ -271,28 +241,6 @@ export default function ReviewModal({
 
         {/* Form */}
         <div className="p-4 space-y-3 overflow-y-auto flex-1">
-          {/* --- Blog --- */}
-          {contentType === "blog" && (
-            <>
-              <Field label="Title"><input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} /></Field>
-              <Field label="Description"><textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className={`${inputCls} resize-none`} /></Field>
-              <Field label="Category (comma-separated)"><input value={category} onChange={(e) => setCategory(e.target.value)} className={inputCls} /></Field>
-              <Field label="Tags (comma-separated)"><input value={tags} onChange={(e) => setTags(e.target.value)} className={inputCls} /></Field>
-              <StatusAndFeatured status={status} onStatus={setStatus} featured={featured} onFeatured={setFeatured} />
-            </>
-          )}
-
-          {/* --- Case Study --- */}
-          {contentType === "case-study" && (
-            <>
-              <Field label="Title"><input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} /></Field>
-              <Field label="Subtitle / Summary"><textarea value={subtitle} onChange={(e) => setSubtitle(e.target.value)} rows={2} className={`${inputCls} resize-none`} /></Field>
-              <Field label="Category (comma-separated)"><input value={category} onChange={(e) => setCategory(e.target.value)} className={inputCls} /></Field>
-              <Field label="Tags (comma-separated)"><input value={tags} onChange={(e) => setTags(e.target.value)} className={inputCls} /></Field>
-              <StatusAndFeatured status={status} onStatus={setStatus} featured={featured} onFeatured={setFeatured} />
-            </>
-          )}
-
           {/* --- Project --- */}
           {contentType === "project" && (
             <>

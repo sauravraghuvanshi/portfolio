@@ -4,6 +4,8 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import CategoryMultiSelect from "./CategoryMultiSelect";
+import { findImageMarkers } from "@/lib/ai/marker-processing";
+import { CASE_STUDY_CATEGORIES } from "@/lib/constants";
 import { triggerReindex } from "@/lib/triggerReindex";
 import {
   Save,
@@ -17,6 +19,8 @@ import {
   X,
 } from "lucide-react";
 import type { CaseStudy } from "@/lib/content";
+import DraftAssistant from "./ai-writer/DraftAssistant";
+import RewriteSelection from "./ai-writer/RewriteSelection";
 import MediaResizeBar from "./MediaResizeBar";
 import YouTubeEmbed from "../ui/YouTubeEmbed";
 
@@ -26,14 +30,6 @@ interface CaseStudyEditorProps {
   mode: "create" | "edit";
   initialData?: CaseStudy;
 }
-
-const categories = [
-  "AI & Automation",
-  "Cloud Education",
-  "Cloud Architecture",
-  "DevOps",
-  "Security",
-];
 
 export default function CaseStudyEditor({ mode, initialData }: CaseStudyEditorProps) {
   const router = useRouter();
@@ -215,6 +211,13 @@ export default function CaseStudyEditor({ mode, initialData }: CaseStudyEditorPr
       setMessage({ type: "error", text: "Title is required" });
       return;
     }
+    if (status === "published" && findImageMarkers(content).length > 0) {
+      setMessage({
+        type: "error",
+        text: "Some images are still placeholders. Create them or delete their lines before publishing.",
+      });
+      return;
+    }
 
     setSaving(true);
     setMessage(null);
@@ -337,6 +340,12 @@ export default function CaseStudyEditor({ mode, initialData }: CaseStudyEditorPr
           <Youtube className="h-4 w-4" />
           YouTube
         </button>
+        <RewriteSelection
+          title={title}
+          content={content}
+          onContentChange={setContent}
+          editorRef={editorRef}
+        />
         <div className="ml-auto flex items-center gap-2">
           <a
             href={initialData ? `/case-studies/${initialData.slug}` : "#"}
@@ -391,6 +400,19 @@ export default function CaseStudyEditor({ mode, initialData }: CaseStudyEditorPr
         </div>
       )}
 
+      {initialData && (
+        <DraftAssistant
+          slug={initialData.slug}
+          endpoint={`/api/admin/case-studies/${initialData.slug}`}
+          isDraft={status === "draft"}
+          content={content}
+          onContentChange={setContent}
+          coverImage={coverImage}
+          onCoverImageChange={setCoverImage}
+          editorRef={editorRef}
+        />
+      )}
+
       {/* Media resize bar */}
       {activeMedia && (
         <MediaResizeBar
@@ -430,7 +452,7 @@ export default function CaseStudyEditor({ mode, initialData }: CaseStudyEditorPr
           </div>
 
           <CategoryMultiSelect
-              presets={categories}
+              presets={CASE_STUDY_CATEGORIES}
               selected={category}
               onChange={setCategory}
             />

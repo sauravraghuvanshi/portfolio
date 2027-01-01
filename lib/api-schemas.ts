@@ -292,6 +292,13 @@ export const PageViewSchema = z.object({
   referrer: z.string().max(500).optional(),
 });
 
+// ---------- AI Writer images ----------
+export const GenerateImageSchema = z.object({
+  prompt: z.string().min(1).max(4000),
+  slug: z.string().regex(/^[\w-]+$/, "Invalid slug").max(200),
+  kind: z.enum(["cover", "inline"]),
+});
+
 // ---------- Upload params ----------
 export const UploadParamsSchema = z.object({
   folder: z

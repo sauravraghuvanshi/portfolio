@@ -1,8 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { callFoundryAgent } from "@/lib/ai/foundry-agent";
+import { cleanMarkdown } from "@/lib/ai/marker-processing";
+import { VOICE } from "@/lib/ai/system-prompt";
+import { writeText } from "@/lib/ai/writer";
 
 export const maxDuration = 60;
+
+const INSTRUCTIONS = `You edit my writing for my portfolio. Rewrite the passage I give you, following my instruction. Keep its Markdown, its links and its meaning, and change nothing the instruction does not call for. Never add a fact, story or number that is not in the passage or the instruction. Return only the rewritten passage.
+
+${VOICE}`;
 
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -23,19 +29,15 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const systemPrompt = `You are a technical content editor. Your only task is to rewrite the provided markdown section according to the given revision instructions. Do NOT use any external tools or search. Return ONLY the rewritten markdown content — no explanations, no preamble, no surrounding code fences.`;
-
-  const userMessage = `Post title: "${title ?? ""}"\n\nOriginal section to rewrite:\n${selectedText}\n\nRevision instructions:\n${feedback}`;
-
   try {
-    const rewritten = await callFoundryAgent(
-      systemPrompt,
-      [{ role: "user", content: userMessage }],
-      "rewrite-section"
+    const rewritten = await writeText(
+      INSTRUCTIONS,
+      `Article title: ${title ?? ""}\n\nPassage:\n${selectedText}\n\nInstruction:\n${feedback}`
     );
-    return NextResponse.json({ rewritten: rewritten.trim() });
+    if (!rewritten.trim()) throw new Error("The writing model returned nothing");
+    return NextResponse.json({ rewritten: cleanMarkdown(rewritten) });
   } catch (err) {
     console.error("[rewrite-section] Error:", err);
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return NextResponse.json({ error: "Could not rewrite that passage. Please try again." }, { status: 502 });
   }
 }

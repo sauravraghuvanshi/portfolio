@@ -3,15 +3,7 @@ import {
   AzureCliCredential,
   type TokenCredential,
 } from "@azure/identity";
-import type {
-  FoundryResponse,
-  FoundryOutputItem,
-  FoundryMessageOutput,
-  FoundryMcpApprovalRequest,
-  FoundryMcpApprovalInput,
-  ChatMessage,
-  FoundryStreamEvent,
-} from "@/types/foundry";
+import type { ChatMessage, FoundryStreamEvent } from "@/types/foundry";
 
 const isDev = process.env.NODE_ENV === "development";
 const log = isDev ? console.log : () => {};
@@ -24,12 +16,24 @@ function getCredential(): TokenCredential {
       log("[foundry-agent] Using ManagedIdentityCredential (App Service)");
       cachedCredential = new ManagedIdentityCredential();
     } else {
+      // `tenantId` always asks for the CLI's default account. With several accounts
+      // signed in, `subscription` picks the one that owns the Foundry resource.
+      const subscription = process.env.AZURE_SUBSCRIPTION_ID;
       const tenantId = process.env.AZURE_TENANT_ID;
-      log("[foundry-agent] Using AzureCliCredential (local dev)", tenantId ? `tenant: ${tenantId}` : "");
-      cachedCredential = new AzureCliCredential(tenantId ? { tenantId } : undefined);
+      log("[foundry-agent] Using AzureCliCredential (local dev)");
+      cachedCredential = new AzureCliCredential(
+        subscription ? { subscription } : tenantId ? { tenantId } : undefined
+      );
     }
   }
   return cachedCredential;
+}
+
+/** Bearer headers for the Foundry project endpoint. */
+export async function getFoundryHeaders(): Promise<Record<string, string>> {
+  const token = await getCredential().getToken("https://ai.azure.com/.default");
+  if (!token) throw new Error("Failed to acquire AAD token for ai.azure.com");
+  return { Authorization: `Bearer ${token.token}`, "Content-Type": "application/json" };
 }
 
 /** Extract plain text from a chat message */
@@ -42,30 +46,6 @@ export function messageText(m: ChatMessage): string {
       .join("");
   }
   return "";
-}
-
-/** Extract assistant text from agent response output array */
-function extractText(data: FoundryResponse): string {
-  const parts: string[] = [];
-  for (const item of data.output ?? []) {
-    if (item.type === "message") {
-      const msg = item as FoundryMessageOutput;
-      for (const c of msg.content ?? []) {
-        if (c.type === "output_text" && c.text) parts.push(c.text);
-      }
-    }
-  }
-  if (parts.length === 0 && data.output_text) {
-    parts.push(data.output_text);
-  }
-  return parts.join("\n\n");
-}
-
-/** Check if agent output contains pending MCP approval requests */
-function findApprovalRequests(data: FoundryResponse): FoundryMcpApprovalRequest[] {
-  return (data.output ?? []).filter(
-    (item): item is FoundryMcpApprovalRequest => item.type === "mcp_approval_request"
-  );
 }
 
 /**
@@ -91,7 +71,7 @@ function buildProjectScopedUrl(projectEndpoint: string): string {
  * fetch() wrapper with exponential backoff for 429 rate-limit responses.
  * Respects Retry-After header when present; otherwise uses doubling delay.
  */
-async function fetchWithRetry(
+export async function fetchWithRetry(
   url: string,
   init: RequestInit,
   label: string,
@@ -115,131 +95,6 @@ async function fetchWithRetry(
   return fetch(url, init);
 }
 
-/**
- * Call the Azure AI Foundry agent with the given system prompt and messages.
- * Handles AAD token acquisition, MCP approval loops, and text extraction.
- */
-export async function callFoundryAgent(
-  systemPrompt: string,
-  messages: ChatMessage[],
-  label = "foundry-agent"
-): Promise<string> {
-  const projectEndpoint = process.env.AZURE_FOUNDRY_PROJECT_ENDPOINT;
-  const agentName = process.env.AZURE_FOUNDRY_AGENT_NAME;
-
-  if (!projectEndpoint || !agentName) {
-    throw new Error(
-      "Missing AZURE_FOUNDRY_PROJECT_ENDPOINT or AZURE_FOUNDRY_AGENT_NAME"
-    );
-  }
-
-  const url = buildAgentUrl(projectEndpoint, agentName);
-
-  log(`[${label}] Acquiring AAD token...`);
-  const credential = getCredential();
-  const token = await credential.getToken("https://ai.azure.com/.default");
-  if (!token) throw new Error("Failed to acquire AAD token for ai.azure.com");
-
-  const headers = {
-    Authorization: `Bearer ${token.token}`,
-    "Content-Type": "application/json",
-  };
-
-  // Build input — inject system prompt into first user message
-  const input: { role: string; content: string }[] = [];
-  let systemInjected = false;
-
-  for (const m of messages) {
-    let text = messageText(m);
-    if (!text) continue;
-
-    const role = m.role === "user" ? "user" : "assistant";
-
-    if (role === "user" && !systemInjected) {
-      text = `[CONTEXT FOR THIS SESSION]\n${systemPrompt}\n\n[USER REQUEST]\n${text}`;
-      systemInjected = true;
-    }
-
-    input.push({ role, content: text });
-  }
-
-  const MAX_TURNS = 5;
-
-  log(`[${label}] Agent call #1...`);
-  let res = await fetchWithRetry(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ input, store: false }),
-  }, label);
-
-  if (!res.ok) {
-    const errText = await res.text();
-    console.error(`[${label}] Agent API error:`, res.status, errText);
-    throw new Error(`Foundry Agent ${res.status}: ${errText}`);
-  }
-
-  let data: FoundryResponse = await res.json();
-  let itemTypes = (data.output ?? []).map(
-    (item: FoundryOutputItem) => item.type
-  );
-  log(`[${label}] Output types:`, itemTypes.join(", "));
-
-  let text = extractText(data);
-  if (text) {
-    log(`[${label}] Got response (${text.length} chars) after 1 turn`);
-    return text;
-  }
-
-  // Approval loop: handle MCP tool approvals
-  for (let turn = 1; turn < MAX_TURNS; turn++) {
-    const approvals = findApprovalRequests(data);
-    if (approvals.length === 0) {
-      console.error(`[${label}] No text and no approvals. Items:`, itemTypes.join(", "));
-      return "";
-    }
-
-    log(`[${label}] Auto-approving ${approvals.length} MCP tool call(s)...`);
-
-    const approvalInputs: FoundryMcpApprovalInput[] = approvals.map((req) => ({
-      type: "mcp_approval_response",
-      approval_request_id: req.id,
-      approve: true,
-    }));
-
-    log(`[${label}] Agent call #${turn + 1}...`);
-    res = await fetchWithRetry(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        input: approvalInputs,
-        previous_response_id: data.id,
-        store: false,
-      }),
-    }, label);
-
-    if (!res.ok) {
-      const errText = await res.text();
-      console.error(`[${label}] Agent API error:`, res.status, errText);
-      throw new Error(`Foundry Agent ${res.status}: ${errText}`);
-    }
-
-    data = await res.json();
-    itemTypes = (data.output ?? []).map(
-      (item: FoundryOutputItem) => item.type
-    );
-    log(`[${label}] Output types:`, itemTypes.join(", "));
-
-    text = extractText(data);
-    if (text) {
-      log(`[${label}] Got response (${text.length} chars) after ${turn + 1} turns`);
-      return text;
-    }
-  }
-
-  console.error(`[${label}] Max turns reached without final response`);
-  return "";
-}
-
 // ---------------------------------------------------------------------------
 // SSE parser — parses "event: <type>\ndata: <json>\n\n" from a ReadableStream
 // ---------------------------------------------------------------------------
@@ -249,7 +104,7 @@ interface SSEEvent {
   data: string;
 }
 
-async function* parseSSE(
+export async function* parseSSE(
   body: ReadableStream<Uint8Array>,
   label = ""
 ): AsyncGenerator<SSEEvent> {
@@ -310,7 +165,6 @@ async function* parseSSE(
  *   the approval loop continuation uses previous_response_id, which only works when
  *   the server has stored the prior response state. The application-scoped endpoint
  *   is stateless and cannot process previous_response_id, causing empty responses.
- *   Use stateful=true for AI Writer; keep default false for the chatbot.
  */
 export async function* streamFoundryAgent(
   systemPrompt: string,
@@ -331,15 +185,7 @@ export async function* streamFoundryAgent(
     ? buildProjectScopedUrl(projectEndpoint)
     : buildAgentUrl(projectEndpoint, agentName);
 
-  log(`[${label}] Acquiring AAD token...`);
-  const credential = getCredential();
-  const token = await credential.getToken("https://ai.azure.com/.default");
-  if (!token) throw new Error("Failed to acquire AAD token for ai.azure.com");
-
-  const headers = {
-    Authorization: `Bearer ${token.token}`,
-    "Content-Type": "application/json",
-  };
+  const headers = await getFoundryHeaders();
 
   // Always inject system prompt into first user message — works for both stateless
   // and stateful endpoints. The project-scoped endpoint rejects the `instructions`

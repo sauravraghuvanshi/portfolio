@@ -1,133 +1,108 @@
 /**
- * marker-processing.ts
+ * Image markers in AI Writer drafts, and the clean-up generated Markdown needs
+ * before it can be published as MDX. Pure and client-safe.
  *
- * Pure functions for processing all AI Writer content markers.
- * Client-safe — no server-only imports (azure-storage, etc.).
+ *   [COVER_IMAGE: "prompt"]               becomes the post's cover image
+ *   [GENERATE_IMAGE: "prompt" "caption"]  becomes an image in the article
  *
- * Marker types:
- *  - [MERMAID]...[/MERMAID]     → ```mermaid code fences
- *  - [YOUTUBE: "url" "title"]   → responsive iframe embed
- *  - [GENERATE_IMAGE: "prompt"] → extracted into ImageTask[] for async generation
+ * A marker stays in the saved draft until its image exists, so generation that
+ * was interrupted can be picked up later from the editor.
  */
 
-import type { ImageTask } from "@/types/ai-writer";
-
-// ── Mermaid ─────────────────────────────────────────────────────────────────
-
-/**
- * Convert [MERMAID]...[/MERMAID] markers to ```mermaid code fences.
- * Also sanitizes <br/> tags in node labels.
- */
-export function convertMermaidMarkers(markdown: string): string {
-  return markdown.replace(
-    /\[MERMAID\]([\s\S]*?)\[\/MERMAID\]/g,
-    (_match, content: string) => {
-      const sanitized = content.trim().replace(/<br\s*\/?>/gi, " ");
-      return "```mermaid\n" + sanitized + "\n```";
-    }
-  );
+export interface ImageMarker {
+  /** The exact marker text in the draft. */
+  raw: string;
+  kind: "cover" | "inline";
+  prompt: string;
+  caption: string;
 }
 
-// ── YouTube ─────────────────────────────────────────────────────────────────
+const IMAGE_MARKER_RE = /\[(COVER_IMAGE|GENERATE_IMAGE):\s*"([^"]*)"(?:\s+"([^"]*)")?\]/g;
+
+export function buildImageMarker(
+  kind: ImageMarker["kind"],
+  prompt: string,
+  caption = ""
+): string {
+  const quoteSafe = (s: string) => s.replace(/"/g, "'").replace(/\s+/g, " ").trim();
+  const name = kind === "cover" ? "COVER_IMAGE" : "GENERATE_IMAGE";
+  return `[${name}: "${quoteSafe(prompt)}"${caption ? ` "${quoteSafe(caption)}"` : ""}]`;
+}
+
+export function findImageMarkers(markdown: string): ImageMarker[] {
+  return [...markdown.matchAll(IMAGE_MARKER_RE)].map((m) => ({
+    raw: m[0],
+    kind: m[1] === "COVER_IMAGE" ? "cover" : "inline",
+    prompt: m[2],
+    caption: m[3] ?? "",
+  }));
+}
+
+/** Swap a marker for its finished image. The cover is shown by the page header, so it leaves the body. */
+export function applyImage(markdown: string, marker: ImageMarker, url: string): string {
+  if (marker.kind === "cover") return markdown.replace(marker.raw, "").trimStart();
+  const alt = marker.caption.replace(/[[\]]/g, "");
+  return markdown.replace(marker.raw, () => `![${alt}](${url})`);
+}
 
 const YOUTUBE_MARKER_RE = /\[YOUTUBE:\s*"([^"]+)"\s+"([^"]+)"\]/g;
 
 /**
- * Extract YouTube video ID from a YouTube URL.
- */
-function extractVideoId(url: string): string | null {
-  const match = url.match(
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/
-  );
-  return match?.[1] ?? null;
-}
-
-/**
- * Convert [YOUTUBE: "url" "title"] markers to MDX-compatible YouTubeEmbed components.
- * Uses the <YouTubeEmbed> component registered in mdx-components.tsx instead of
- * raw HTML iframes (which crash MDX compilation due to JSX parsing).
+ * Convert [YOUTUBE: "url" "title"] to the embed the editor inserts. The explicit
+ * closing tag matters: the editor preview parses HTML, where a self-closing
+ * custom tag would swallow the rest of the article.
  */
 export function convertYoutubeMarkers(markdown: string): string {
   return markdown.replace(YOUTUBE_MARKER_RE, (_match, url: string, title: string) => {
-    const videoId = extractVideoId(url);
-    if (!videoId) {
-      // Fallback: render as a styled link
-      return `[${title}](${url})`;
-    }
-    return `<YouTubeEmbed videoId="${videoId}" title="${title}" />`;
+    const videoId = url.match(
+      /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/
+    )?.[1];
+    if (!videoId) return `[${title}](${url})`;
+    return `<YouTubeEmbed videoId="${videoId}" title="${title}" width="100%"></YouTubeEmbed>`;
   });
 }
 
-// ── Images ───────────────────────────────────────────────────────────────────
-
-const IMAGE_MARKER_RE = /\[GENERATE_IMAGE:\s*"([^"]+)"\]/g;
-
-/**
- * Extract [GENERATE_IMAGE: "prompt"] markers into ImageTask objects.
- * Does NOT modify the markdown — markers stay in place for later replacement.
- */
-export function extractImageTasks(markdown: string): ImageTask[] {
-  const tasks: ImageTask[] = [];
-  let match: RegExpExecArray | null;
-  const re = new RegExp(IMAGE_MARKER_RE.source, "g");
-  let index = 0;
-
-  while ((match = re.exec(markdown)) !== null) {
-    tasks.push({
-      id: index === 0 ? "cover" : `img-${index}`,
-      placeholder: match[0],
-      prompt: match[1],
-      status: "pending",
-    });
-    index++;
-  }
-
-  return tasks;
+/** Search-tool leftovers: citation tokens wrapped in private-use characters, and 【source】 tags. */
+function stripCitationTokens(text: string): string {
+  return text
+    .replace(/[ \t]*[\uE000-\uF8FF][a-z_]*cite[^\uE201\n]*\uE201/g, "")
+    .replace(/[\uE000-\uF8FF]/g, "")
+    .replace(/[ \t]*【[^】]*】/g, "");
 }
 
-/**
- * Replace image markers in bodyMarkdown with results from completed ImageTasks.
- * - Done tasks: replaced with ![alt](url)
- * - Pending/error tasks: replaced with <!-- IMAGE PENDING: prompt -->
- */
-export function applyImageResults(
-  markdown: string,
-  tasks: ImageTask[]
-): { content: string; coverImageUrl: string | null } {
-  let result = markdown;
-  let coverImageUrl: string | null = null;
-
-  for (const task of tasks) {
-    if (task.status === "done" && task.url) {
-      const alt = task.id === "cover" ? "Cover image" : `Diagram ${task.id}`;
-      result = result.replace(task.placeholder, `![${alt}](${task.url})`);
-      if (task.id === "cover") coverImageUrl = task.url;
-    } else {
-      result = result.replace(
-        task.placeholder,
-        `<!-- IMAGE PENDING: ${task.prompt.slice(0, 80)} -->`
-      );
-    }
-  }
-
-  return { content: result, coverImageUrl };
+/** Plain text a model wrote: no tool residue, keyboard punctuation, ordinary spaces. */
+export function cleanText(text: string): string {
+  return stripCitationTokens(text)
+    .replace(/\r\n/g, "\n")
+    .replace(/[\u200B\u2060\uFEFF]/g, "")
+    .replace(/[\u00A0\u2009\u202F]/g, " ")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[ \t]*\u2014[ \t]*/g, " - ")
+    .replace(/\u2013/g, "-")
+    .replace(/\u2026/g, "...");
 }
 
-// ── Combined ─────────────────────────────────────────────────────────────────
+const CODE_RE = /(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`)/g;
 
-/**
- * Process all markers in bodyMarkdown:
- * 1. Convert [MERMAID] markers to ```mermaid fences
- * 2. Convert [YOUTUBE] markers to iframe embeds
- * 3. Extract [GENERATE_IMAGE] markers into ImageTask[] (markers stay in place)
- */
-export function processAllMarkers(bodyMarkdown: string): {
-  processed: string;
-  imageTasks: ImageTask[];
-} {
-  let processed = bodyMarkdown;
-  processed = convertMermaidMarkers(processed);
-  processed = convertYoutubeMarkers(processed);
-  const imageTasks = extractImageTasks(processed);
-  return { processed, imageTasks };
+/** Markdown a model wrote, made safe to publish as MDX. Code blocks are left alone. */
+export function cleanMarkdown(markdown: string): string {
+  return cleanText(markdown)
+    .trim()
+    // The page already renders the title.
+    .replace(/^#\s+[^\n]*\n+/, "")
+    .split(CODE_RE)
+    .map((part, i) =>
+      i % 2 === 1
+        ? part
+        : part
+            .replace(/https?:\/\/[^\s)\]"'<>]+/g, (url) =>
+              url.replace(/([?&])utm_source=(?:openai|chatgpt\.com)(&|$)/, (_m, lead, rest) => (rest ? lead : ""))
+            )
+            // MDX reads a bare `<` as a tag and `{` as an expression, so "<100ms" would break the
+            // page. Only the two tags the editor inserts are allowed through.
+            .replace(/<(https?:\/\/[^>\s]+)>/g, "$1")
+            .replace(/(?<!\\)(?:\{|<(?!\/?(?:YouTubeEmbed|img)\b))/g, "\\$&")
+    )
+    .join("");
 }

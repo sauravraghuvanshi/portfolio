@@ -1,15 +1,6 @@
+import type { UIMessage } from "ai";
+
 export type AIContentType = "blog" | "case-study" | "project" | "talk" | "event" | "social" | "adr" | "tech-radar-entry";
-
-export type ImageStatus = "pending" | "generating" | "done" | "error";
-
-export interface ImageTask {
-  id: string;            // "cover" | "img-1" | "img-2"
-  placeholder: string;   // The full [GENERATE_IMAGE: "..."] marker
-  prompt: string;
-  status: ImageStatus;
-  url?: string;          // Blob URL after generation
-  error?: string;
-}
 
 export interface ContentTypeConfig {
   key: AIContentType;
@@ -20,6 +11,7 @@ export interface ContentTypeConfig {
   optionalQuestions: string[];
   saveable: boolean; // false for social (clipboard-only)
   saveEndpoint?: string; // admin API route
+  longForm?: boolean; // full articles: saved as a draft and opened in their own editor
 }
 
 export interface GroundingResult {
@@ -34,21 +26,19 @@ export interface AIWriterPayload {
   slug: string;
   summary: string;
   bodyMarkdown: string;
-  coverImage?: string;        // URL — populated after image generation
-  coverImagePrompt?: string;  // DALL-E prompt used
-  inlineImagePrompts?: { placeholder: string; prompt: string }[];
-  youtubeEmbeds?: { placeholder: string; url: string; title: string }[];
+  category: string[];
   tags: string[];
   tech: string[];
-  githubUrl?: string;
-  liveUrl?: string;
-  timeline?: string;
-  role?: string;
   impact: string[];
-  cta?: string;
-  assets: string[];
   sources: string[];
   verificationNotes: string[];
+  githubUrl?: string;
+  liveUrl?: string;
+  // Case study fields
+  timeline?: string;
+  role?: string;
+  client?: string;
+  metrics?: { value: string; label: string }[];
   // Tech Radar Entry fields
   ring?: string;
   quadrant?: string;
@@ -66,3 +56,14 @@ export interface AIWriterPayload {
   tradeoffs?: string;
   outcome?: string;
 }
+
+/** Progress shown in the chat while the writer is working. */
+export interface WriterStatus {
+  phase: "thinking" | "research" | "writing";
+  words?: number;
+}
+
+export type WriterMessage = UIMessage<
+  unknown,
+  { status: WriterStatus; draft: AIWriterPayload }
+>;

@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { generateAndUploadImage } from "@/lib/ai/image-generator";
+import { GenerateImageSchema } from "@/lib/api-schemas";
 
-export const maxDuration = 300; // 5 min — gpt-image-2 can be slow
+export const maxDuration = 300; // 5 min: gpt-image-2 can be slow
+
+/** One look for every image on the site. No text, logos or brand marks, for compliance. */
+const IMAGE_STYLE =
+  "dark navy blue gradient background (#0a1628 to #1e3a5f), flat vector illustration style, clean geometric shapes, subtle grid lines, glowing cyan and teal accent lines, no text overlays, no logos, no watermarks, professional tech blog aesthetic";
 
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -10,27 +15,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await req.json();
-  const { prompt, slug, index = 0 } = body as {
-    prompt: string;
-    slug: string;
-    index?: number;
-  };
-
-  if (!prompt || !slug) {
-    return NextResponse.json({ error: "prompt and slug are required" }, { status: 400 });
+  const parsed = GenerateImageSchema.safeParse(await req.json());
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
   }
+  const { prompt, slug, kind } = parsed.data;
 
-  const isCover = index === 0;
-  const blobPath = isCover
-    ? `blog/${slug}/cover-${Date.now()}.png`
-    : `blog/${slug}/img-${index}-${Date.now()}.png`;
-
-  const result = await generateAndUploadImage(prompt, blobPath);
-
+  const result = await generateAndUploadImage(
+    `${prompt}\n\nStyle: ${IMAGE_STYLE}`,
+    `blog/${slug}/${kind === "cover" ? "cover" : "img"}-${Date.now()}.png`
+  );
   if (!result) {
     return NextResponse.json({ error: "Image generation failed" }, { status: 502 });
   }
 
-  return NextResponse.json({ url: result.url, revisedPrompt: result.revisedPrompt });
+  return NextResponse.json({ url: result.url });
 }

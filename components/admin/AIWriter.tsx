@@ -24,16 +24,14 @@ import {
   Maximize2,
   Minimize2,
 } from "lucide-react";
-import type { AIContentType, AIWriterPayload } from "@/types/ai-writer";
-import { CONTENT_TYPES } from "@/lib/ai/content-schemas";
-import { processAllMarkers, applyImageResults } from "@/lib/ai/marker-processing";
+import type { AIContentType, AIWriterPayload, WriterMessage, WriterStatus } from "@/types/ai-writer";
+import { CONTENT_TYPES, listQuestions } from "@/lib/ai/content-schemas";
 import { triggerReindex } from "@/lib/triggerReindex";
 import ContentTypeSelector from "./ai-writer/ContentTypeSelector";
-import ChatMessages from "./ai-writer/ChatMessages";
-import { getMessageText } from "./ai-writer/ChatMessages";
+import ChatMessages, { getDraft } from "./ai-writer/ChatMessages";
 import ContentPreview from "./ai-writer/ContentPreview";
+import { rememberDraftNotes } from "./ai-writer/DraftAssistant";
 import type { ReviewModalFields } from "./ai-writer/ReviewModal";
-import { useImageGeneration } from "./ai-writer/useImageGeneration";
 
 interface Attachment {
   id: string;
@@ -53,7 +51,8 @@ export default function AIWriter() {
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [isExpanded, setIsExpanded] = useState(false);
-  const [bodyMarkdownOverride, setBodyMarkdownOverride] = useState<string | null>(null);
+  const [writerStatus, setWriterStatus] = useState<WriterStatus | null>(null);
+  const mountedRef = useRef(true);
   const contentTypeRef = useRef<AIContentType | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -71,11 +70,46 @@ export default function AIWriter() {
     []
   );
 
-  const { messages, sendMessage, status, setMessages, error } =
-    useChat({ transport });
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  /** Articles go straight to their own editor: saved as a draft first, so nothing can be lost on the way. */
+  const openInEditor = useCallback(
+    async (type: AIContentType, draft: AIWriterPayload) => {
+      setIsSaving(true);
+      setSaveError(null);
+      try {
+        const slug = await saveDraft(type, draft);
+        rememberDraftNotes(slug, draft);
+        // If the author has moved on to another page, the draft waits in the list.
+        if (mountedRef.current) router.push(`${getEditPath(type, slug)}?images=auto`);
+      } catch (err) {
+        setSaveError(err instanceof Error ? err.message : "Could not save the draft");
+        setIsSaving(false);
+      }
+    },
+    [router]
+  );
+
+  const { messages, sendMessage, regenerate, stop, status, setMessages, error } =
+    useChat<WriterMessage>({
+      transport,
+      onData: (part) => {
+        if (part.type === "data-status") setWriterStatus(part.data);
+      },
+      onFinish: ({ message }) => {
+        const type = contentTypeRef.current;
+        const draft = getDraft(message);
+        if (type && draft && CONTENT_TYPES[type].longForm) openInEditor(type, draft);
+      },
+    });
 
   const isLoading = status === "streaming" || status === "submitted";
-  const imageGen = useImageGeneration();
+  const draft = getDraft(messages.findLast((m) => m.role === "assistant"));
 
   // Auto-resize textarea
   useEffect(() => {
@@ -86,50 +120,6 @@ export default function AIWriter() {
     const newHeight = Math.min(el.scrollHeight, 200); // max 200px in normal mode
     el.style.height = `${newHeight}px`;
   }, [input, isExpanded]);
-
-  // Extract JSON payload from the last assistant message
-  const { payload, rawJson } = useMemo(() => {
-    const lastAI = [...messages].reverse().find((m) => m.role === "assistant");
-    if (!lastAI) return { payload: null, rawJson: "" };
-
-    const text = getMessageText(lastAI);
-    const jsonMatch = text.match(/```[jJ][sS][oO][nN]\s*\n([\s\S]*?)\n```\s*$/);
-    if (!jsonMatch) {
-      // Fallback: try to find JSON object at the very end (no code fence)
-      const rawMatch = text.match(/(\{[\s\S]*\})\s*$/);
-      if (!rawMatch) return { payload: null, rawJson: "" };
-      try {
-        const parsed = JSON.parse(rawMatch[1]) as AIWriterPayload;
-        if (!parsed.title) return { payload: null, rawJson: rawMatch[1] };
-        if (parsed.bodyMarkdown) {
-          const { processed, imageTasks } = processAllMarkers(parsed.bodyMarkdown);
-          parsed.bodyMarkdown = processed;
-          if (imageTasks.length > 0 && imageGen.tasks.length === 0) {
-            imageGen.initTasks(imageTasks);
-          }
-        }
-        return { payload: parsed, rawJson: JSON.stringify(parsed, null, 2) };
-      } catch {
-        return { payload: null, rawJson: "" };
-      }
-    }
-
-    try {
-      const parsed = JSON.parse(jsonMatch[1]) as AIWriterPayload;
-      // Process all markers: Mermaid → fences, YouTube → iframes, extract image tasks
-      if (parsed.bodyMarkdown) {
-        const { processed, imageTasks } = processAllMarkers(parsed.bodyMarkdown);
-        parsed.bodyMarkdown = processed;
-        // Initialize image tasks if we got new ones (only on first parse)
-        if (imageTasks.length > 0 && imageGen.tasks.length === 0) {
-          imageGen.initTasks(imageTasks);
-        }
-      }
-      return { payload: parsed, rawJson: JSON.stringify(parsed, null, 2) };
-    } catch {
-      return { payload: null, rawJson: jsonMatch[1] };
-    }
-  }, [messages, imageGen]);
 
   const buildMessageText = useCallback(() => {
     if (!input.trim() && attachments.length === 0) return "";
@@ -160,6 +150,7 @@ export default function AIWriter() {
       setInput("");
       setAttachments([]);
       setIsExpanded(false);
+      setWriterStatus(null);
       sendMessage({ text });
     },
     [buildMessageText, isLoading, sendMessage]
@@ -169,40 +160,32 @@ export default function AIWriter() {
     (type: AIContentType) => {
       contentTypeRef.current = type;
       setContentType(type);
-      const config = CONTENT_TYPES[type];
-      sendMessage({ text: `I want to create a ${config.label}.` });
+      // The opening question never changes, so it needs no model call and no waiting.
+      const text = `What should it be about? Rough notes are fine. These help:\n\n${listQuestions(CONTENT_TYPES[type])}`;
+      setMessages([{ id: "opening-question", role: "assistant", parts: [{ type: "text", text }] }]);
     },
-    [sendMessage]
+    [setMessages]
   );
 
   const handleBack = useCallback(() => {
+    stop();
     setContentType(null);
     setMessages([]);
     setInput("");
     setAttachments([]);
     setIsExpanded(false);
-    setBodyMarkdownOverride(null);
-    imageGen.reset();
-  }, [setMessages, imageGen]);
+    setSaveError(null);
+  }, [stop, setMessages]);
 
   const handleSaveWithReview = useCallback(async (fields: ReviewModalFields) => {
-    if (!payload || !contentType) return;
+    if (!draft || !contentType) return;
     const config = CONTENT_TYPES[contentType];
     if (!config.saveable || !config.saveEndpoint) return;
 
     setIsSaving(true);
     setSaveError(null);
     try {
-      // Apply image results for blog/case-study
-      let processedBody = bodyMarkdownOverride ?? payload.bodyMarkdown;
-      let coverImageUrl = payload.coverImage;
-      if (imageGen.tasks.length > 0 && (contentType === "blog" || contentType === "case-study")) {
-        const result = applyImageResults(processedBody ?? "", imageGen.tasks);
-        processedBody = result.content;
-        if (result.coverImageUrl) coverImageUrl = result.coverImageUrl;
-      }
-
-      const savePayload = buildSavePayloadFromReview(contentType, payload, fields, processedBody, coverImageUrl);
+      const savePayload = buildSavePayloadFromReview(contentType, draft, fields);
       const res = await fetch(config.saveEndpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -221,60 +204,12 @@ export default function AIWriter() {
     } finally {
       setIsSaving(false);
     }
-  }, [payload, contentType, router, imageGen, bodyMarkdownOverride]);
+  }, [draft, contentType, router]);
 
   const handleRegenerate = useCallback(() => {
-    imageGen.reset();
-    setBodyMarkdownOverride(null);
-    setMessages((prev) => {
-      const idx = prev.findLastIndex((m) => m.role === "assistant");
-      if (idx >= 0) return prev.slice(0, idx);
-      return prev;
-    });
-  }, [setMessages, imageGen]);
-
-  const handleGenerateImages = useCallback(() => {
-    if (!payload) return;
-    imageGen.generateAll(payload.slug);
-  }, [payload, imageGen]);
-
-  const handleRetryImage = useCallback(
-    (taskId: string) => {
-      if (!payload) return;
-      imageGen.retry(taskId, payload.slug);
-    },
-    [payload, imageGen]
-  );
-
-  const handleRegenImageWithFeedback = useCallback(
-    (taskId: string, feedback: string) => {
-      if (!payload) return;
-      imageGen.regenWithFeedback(taskId, payload.slug, feedback);
-    },
-    [payload, imageGen]
-  );
-
-  const handleRewriteSection = useCallback(
-    async (start: number, end: number, selectedText: string, feedback: string) => {
-      if (!payload) return;
-      const currentMarkdown = bodyMarkdownOverride ?? payload.bodyMarkdown;
-      const res = await fetch("/api/admin/ai-writer/rewrite-section", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ selectedText, feedback, title: payload.title }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({ error: "Rewrite failed" }));
-        alert(err.error || "Rewrite failed");
-        return;
-      }
-      const { rewritten } = await res.json();
-      const newMarkdown =
-        currentMarkdown.slice(0, start) + rewritten + currentMarkdown.slice(end);
-      setBodyMarkdownOverride(newMarkdown);
-    },
-    [payload, bodyMarkdownOverride]
-  );
+    setWriterStatus(null);
+    regenerate();
+  }, [regenerate]);
 
   const handleFileChange = useCallback(async (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -384,7 +319,15 @@ export default function AIWriter() {
               exit={{ opacity: 0 }}
               className="flex flex-1 flex-col min-h-0"
             >
-              <ChatMessages messages={messages} isLoading={isLoading} />
+              <ChatMessages
+                messages={messages}
+                isLoading={isLoading}
+                status={writerStatus}
+                opensInEditor={!!CONTENT_TYPES[contentType].longForm}
+                isSaving={isSaving}
+                saveError={saveError}
+                onOpenDraft={(d) => openInEditor(contentType, d)}
+              />
 
               {/* Error display */}
               {error && (
@@ -510,7 +453,7 @@ export default function AIWriter() {
 
       {/* Right panel — Preview (appears when payload is extracted) */}
       <AnimatePresence>
-        {payload && contentType && (
+        {draft && contentType && !CONTENT_TYPES[contentType].longForm && (
           <motion.div
             initial={{ opacity: 0, width: 0 }}
             animate={{ opacity: 1, width: "44%" }}
@@ -518,21 +461,12 @@ export default function AIWriter() {
             className="border-l border-slate-800 pl-4 overflow-hidden"
           >
             <ContentPreview
-              payload={payload}
-              rawJson={rawJson}
+              payload={draft}
               onSave={handleSaveWithReview}
               onRegenerate={handleRegenerate}
               isSaving={isSaving}
               saveError={saveError}
               contentType={contentType}
-              imageTasks={imageGen.tasks}
-              isGeneratingImages={imageGen.isGenerating}
-              imageProgress={imageGen.progress}
-              onGenerateImages={handleGenerateImages}
-              onRetryImage={handleRetryImage}
-              onRegenImageWithFeedback={handleRegenImageWithFeedback}
-              onRewriteSection={handleRewriteSection}
-              bodyMarkdownOverride={bodyMarkdownOverride ?? undefined}
             />
           </motion.div>
         )}
@@ -562,42 +496,52 @@ function readAsText(file: File): Promise<string> {
 }
 
 /**
+ * Save a finished article as a draft and return its slug. When the title is
+ * already taken it gets a number, so a name clash never costs a draft.
+ */
+async function saveDraft(type: AIContentType, draft: AIWriterPayload): Promise<string> {
+  const fields =
+    type === "blog"
+      ? { description: draft.summary }
+      : {
+          subtitle: draft.summary.slice(0, 300),
+          timeline: draft.timeline,
+          role: draft.role,
+          client: draft.client,
+          metrics: draft.metrics,
+        };
+
+  for (let n = 1; n < 10; n++) {
+    const res = await fetch(CONTENT_TYPES[type].saveEndpoint!, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...fields,
+        title: n === 1 ? draft.title : `${draft.title} (${n})`,
+        category: draft.category,
+        tags: draft.tags,
+        content: draft.bodyMarkdown,
+        status: "draft",
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) return data.slug;
+    if (res.status !== 409) {
+      throw new Error(typeof data.error === "string" ? data.error : `Saving the draft failed (${res.status})`);
+    }
+  }
+  throw new Error("Several posts already use this title. Delete one of them and try again.");
+}
+
+/**
  * Convert AI payload + review modal fields to the shape expected by each admin API route.
  */
 function buildSavePayloadFromReview(
   contentType: AIContentType,
   payload: AIWriterPayload,
   fields: ReviewModalFields,
-  processedBody?: string,
-  coverImageUrl?: string,
 ): Record<string, unknown> {
   switch (contentType) {
-    case "blog":
-      return {
-        title: fields.title || payload.title,
-        description: fields.description || payload.summary,
-        content: processedBody || payload.bodyMarkdown,
-        category: fields.category || payload.tags.slice(0, 3),
-        tags: fields.tags || payload.tags,
-        coverImage: coverImageUrl || payload.coverImage || "",
-        featured: fields.featured ?? false,
-        status: fields.status ?? "draft",
-      };
-    case "case-study":
-      return {
-        title: fields.title || payload.title,
-        subtitle: fields.subtitle || payload.summary,
-        content: processedBody || payload.bodyMarkdown,
-        tags: fields.tags || payload.tags,
-        category: fields.category || payload.tags.slice(0, 2),
-        timeline: payload.timeline ?? "",
-        role: payload.role ?? "",
-        client: "Anonymised",
-        featured: fields.featured ?? false,
-        coverImage: coverImageUrl || payload.coverImage || "",
-        metrics: payload.impact.map((i) => ({ value: "", label: i })),
-        status: fields.status ?? "draft",
-      };
     case "project": {
       const projTags = fields.tags || payload.tags;
       return {
@@ -605,7 +549,7 @@ function buildSavePayloadFromReview(
         description: fields.description || payload.summary,
         outcomes: fields.outcomes || payload.impact,
         tags: projTags,
-        category: fields.category || projTags.slice(0, 2),
+        category: projTags.slice(0, 2),
         techStack: fields.techStack || payload.tech,
         githubUrl: fields.githubUrl || "",
         liveUrl: fields.liveUrl || "",

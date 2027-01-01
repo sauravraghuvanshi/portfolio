@@ -1,4 +1,5 @@
 import "server-only";
+import { WRITER_MODEL } from "@/lib/ai/writer";
 
 export interface InfraService {
   id: string;
@@ -86,18 +87,17 @@ export function getInfraMetrics(): InfraMetrics {
       name: "Azure AI Foundry",
       category: "ai",
       region: process.env.AZURE_FOUNDRY_REGION ?? "East US 2",
-      tier: "gpt-5.4 · gpt-4o · MCP enabled",
+      tier: `gpt-5.4 (chatbot) · ${WRITER_MODEL} (AI Writer)`,
       endpoint: process.env.AZURE_FOUNDRY_PROJECT_ENDPOINT ?? null,
       notes:
-        "Powers the RAG chatbot and AI Writer. Application-scoped Responses API; stateless mode.",
+        "Powers the RAG chatbot and the AI Writer, which share the portfolio index, web search and Microsoft Learn.",
       // Only the two vars the Foundry code actually throws without (see
       // lib/ai/foundry-agent.ts + rag-pipeline.ts). The old list named
       // AZURE_FOUNDRY_ENDPOINT — a var that was never set, because every caller
-      // reads AZURE_FOUNDRY_PROJECT_ENDPOINT — plus AI_WRITER_AGENT_NAME (an
-      // optional override that falls back to AZURE_FOUNDRY_AGENT_NAME) and
-      // AZURE_FOUNDRY_API_KEY (never read anywhere; prod authenticates with a
-      // managed identity). Listing those as required is what produced the
-      // "OPERATIONAL yet endpoint ✗" contradiction and the misleading 9/17.
+      // reads AZURE_FOUNDRY_PROJECT_ENDPOINT — plus AZURE_FOUNDRY_API_KEY (never
+      // read anywhere; prod authenticates with a managed identity). Listing
+      // those as required is what produced the "OPERATIONAL yet endpoint ✗"
+      // contradiction and the misleading 9/17.
       envKeys: envKeysFor([
         "AZURE_FOUNDRY_PROJECT_ENDPOINT",
         "AZURE_FOUNDRY_AGENT_NAME",

@@ -4,6 +4,8 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import CategoryMultiSelect from "./CategoryMultiSelect";
+import { findImageMarkers } from "@/lib/ai/marker-processing";
+import { BLOG_CATEGORIES } from "@/lib/constants";
 import { triggerReindex } from "@/lib/triggerReindex";
 import {
   Save,
@@ -15,6 +17,8 @@ import {
   Loader2,
 } from "lucide-react";
 import type { BlogPost } from "@/lib/content";
+import DraftAssistant from "./ai-writer/DraftAssistant";
+import RewriteSelection from "./ai-writer/RewriteSelection";
 import MediaResizeBar from "./MediaResizeBar";
 import YouTubeEmbed from "../ui/YouTubeEmbed";
 
@@ -24,17 +28,6 @@ interface BlogEditorProps {
   mode: "create" | "edit";
   initialData?: BlogPost;
 }
-
-const categories = [
-  "General",
-  "Azure",
-  "Cloud Architecture",
-  "API Management",
-  "DevOps",
-  "Security",
-  "AI & ML",
-  "Web Development",
-];
 
 export default function BlogEditor({ mode, initialData }: BlogEditorProps) {
   const router = useRouter();
@@ -206,6 +199,13 @@ export default function BlogEditor({ mode, initialData }: BlogEditorProps) {
       setMessage({ type: "error", text: "Title is required" });
       return;
     }
+    if (status === "published" && findImageMarkers(content).length > 0) {
+      setMessage({
+        type: "error",
+        text: "Some images are still placeholders. Create them or delete their lines before publishing.",
+      });
+      return;
+    }
 
     setSaving(true);
     setMessage(null);
@@ -329,6 +329,12 @@ export default function BlogEditor({ mode, initialData }: BlogEditorProps) {
           <Youtube className="h-4 w-4" />
           YouTube
         </button>
+        <RewriteSelection
+          title={title}
+          content={content}
+          onContentChange={setContent}
+          editorRef={editorRef}
+        />
         <div className="ml-auto flex items-center gap-2">
           <a
             href={initialData ? `/blog/${initialData.slug}` : "#"}
@@ -383,6 +389,19 @@ export default function BlogEditor({ mode, initialData }: BlogEditorProps) {
         </div>
       )}
 
+      {initialData && (
+        <DraftAssistant
+          slug={initialData.slug}
+          endpoint={`/api/admin/blog/${initialData.slug}`}
+          isDraft={status === "draft"}
+          content={content}
+          onContentChange={setContent}
+          coverImage={coverImage}
+          onCoverImageChange={setCoverImage}
+          editorRef={editorRef}
+        />
+      )}
+
       {/* Media resize bar */}
       {activeMedia && (
         <MediaResizeBar
@@ -422,7 +441,7 @@ export default function BlogEditor({ mode, initialData }: BlogEditorProps) {
           </div>
 
           <CategoryMultiSelect
-              presets={categories}
+              presets={BLOG_CATEGORIES}
               selected={category}
               onChange={setCategory}
             />

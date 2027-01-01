@@ -306,7 +306,7 @@ function extractCertificationsDocs(): RagDocument {
 }
 
 function extractBlogPostsDocs(): RagDocument[] {
-  const posts = getAllBlogPosts(true);
+  const posts = getAllBlogPosts();
   return posts.map((post) => {
     const header = [
       `# ${post.title}`,
