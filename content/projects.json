@@ -360,5 +360,102 @@
     "featured": true,
     "year": 2026,
     "status": "published"
+  },
+  {
+    "id": "token-economics-live",
+    "title": "Token Economics Live — What an Accepted AI Answer Really Costs",
+    "description": "A hands-on Azure AI Foundry demo that runs the same workload with and without a cost lever, then compares what passed and what each run cost. A fictional support and finance team sends its tickets and invoices through both lanes, and both lanes face the same checks. The number to watch is cost per accepted outcome: total model cost divided by the answers or invoices that pass. A cheaper run isn't a win if it gives you too few usable results.",
+    "outcomes": [
+      "Prompt caching: 69 to 78% lower cost per accepted answer across five full-size live rounds, with 10 of 10 answers accepted in both lanes",
+      "Fact-guarded response cache: about 37 to 39% lower cost with 10 of 10 answers accepted, by reusing a saved answer only when the topic and the facts both match",
+      "Model routing: 28 to 30% lower cost with the guided Foundry router, with the classifier and the routing fee counted in the price",
+      "Shows what goes wrong too: matching on similar wording alone dropped accepted answers from 10 to 8 out of 10, because a changed refund destination changes the right answer",
+      "90 of 90 completed live comparisons passed on the deployed app, over nine modes, two workload sizes and five rounds",
+      "Every request has a receipt: why it passed or failed, which agent version answered, raw token usage and itemized cost",
+      "Runs on a managed identity with Bicep infrastructure and GitHub Actions releases over OIDC, and a $2 rolling-hour guard on model spend"
+    ],
+    "tags": [
+      "Token Economics",
+      "Azure AI Foundry",
+      "Prompt Caching",
+      "Model Routing",
+      "FinOps",
+      "Managed Identity",
+      "FastAPI",
+      "Bicep"
+    ],
+    "category": [
+      "AI",
+      "Azure"
+    ],
+    "techStack": [
+      "Azure AI Foundry",
+      "Foundry Model Router",
+      "Azure App Service",
+      "Azure Key Vault",
+      "Application Insights",
+      "Managed Identity",
+      "Python 3.12",
+      "FastAPI",
+      "Server-Sent Events",
+      "JavaScript",
+      "Bicep",
+      "Azure Developer CLI",
+      "GitHub Actions"
+    ],
+    "githubUrl": "https://github.com/sauravraghuvanshi/token-economics-live",
+    "liveUrl": "https://app-tokecon-q7yxpkuusfxba.azurewebsites.net/",
+    "featured": true,
+    "year": 2026,
+    "status": "published"
+  },
+  {
+    "id": "daily-news-brief",
+    "title": "Daily News Brief — A Morning Brief That Ends",
+    "description": "A private morning news brief that reads about 140 sources each weekday, picks up to ten stories, checks every claim against its source and records a two-host podcast of six to eight minutes. Then you're done for the day: no feed, no streaks and no unread counts. Each copy serves one reader and runs in their own Azure subscription, with all AI going through Microsoft Foundry. Every part signs in to Azure as itself, with no password and no key.",
+    "outcomes": [
+      "About 975 new items a morning become ten stories at most. A small model sorts them, code scores them with a formula you can change, and a stronger model makes the final choice",
+      "Every story is checked three ways against its sources, and one that fails twice is left out. Of 78 stories on six mornings, 52 passed",
+      "The app listens to its own podcast: it transcribes the recording and records a story again if a word or a number came out wrong",
+      "Watches the status pages of 11 services every three minutes, and alerts your phone only when something serious breaks",
+      "Learns from likes and dislikes, shows what it has learned in plain sentences you can pause or delete, and tells you every Sunday what it missed",
+      "Costs about $41 a month for a daily edition and stops itself at $3 a day. Anyone can set up their own copy with azd up in about 20 minutes"
+    ],
+    "tags": [
+      "Microsoft Foundry",
+      "AI Agents",
+      "Multi-Model",
+      "Fact Checking",
+      "Podcast",
+      "Managed Identity",
+      "FastAPI",
+      "Bicep"
+    ],
+    "category": [
+      "AI",
+      "Azure"
+    ],
+    "techStack": [
+      "Microsoft Foundry",
+      "Azure App Service",
+      "Azure Storage",
+      "Azure Key Vault",
+      "Microsoft Entra ID",
+      "Application Insights",
+      "Python 3.13",
+      "FastAPI",
+      "React 19",
+      "TypeScript",
+      "Vite",
+      "Web Push",
+      "Bicep",
+      "Azure Developer CLI",
+      "GitHub Actions"
+    ],
+    "githubUrl": "https://github.com/sauravraghuvanshi/daily-news-brief",
+    "liveUrl": "#",
+    "featured": true,
+    "year": 2026,
+    "status": "published"
   }
 ]
