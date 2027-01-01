@@ -1,10 +1,13 @@
+import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 
+const projects: { status?: string }[] = JSON.parse(readFileSync("content/projects.json", "utf-8").replace(/^\uFEFF/, ""));
+
 test.describe("Project Detail Pages", () => {
-  test("projects listing shows all 6 projects", async ({ page }) => {
+  test("projects listing shows every published project", async ({ page }) => {
     await page.goto("/projects");
     const cards = page.locator("article");
-    await expect(cards).toHaveCount(6);
+    await expect(cards).toHaveCount(projects.filter((p) => p.status !== "draft").length);
   });
 
   test("project card links to detail page", async ({ page }) => {
