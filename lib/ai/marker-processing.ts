@@ -65,10 +65,13 @@ export function convertYoutubeMarkers(markdown: string): string {
   });
 }
 
-/** Search-tool leftovers: citation tokens wrapped in private-use characters, and 【source】 tags. */
-function stripCitationTokens(text: string): string {
+/**
+ * Search-tool leftovers: citation tokens wrapped in private-use characters, and 【source】 tags.
+ * A token that is still streaming in has no end yet, so an open one at the end goes too.
+ */
+export function stripCitationTokens(text: string): string {
   return text
-    .replace(/[ \t]*[\uE000-\uF8FF][a-z_]*cite[^\uE201\n]*\uE201/g, "")
+    .replace(/[ \t]*\uE200[^\uE201\n]*(?:\uE201|$)/g, "")
     .replace(/[\uE000-\uF8FF]/g, "")
     .replace(/[ \t]*【[^】]*】/g, "");
 }

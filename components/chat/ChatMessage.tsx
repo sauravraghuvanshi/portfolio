@@ -6,6 +6,7 @@ import { Bot, User } from "lucide-react";
 import type { UIMessage } from "@ai-sdk/react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { stripCitationTokens } from "@/lib/ai/marker-processing";
 
 /** Reveals text gradually at ~charPerTick characters every ~intervalMs. */
 function useTypewriter(
@@ -54,10 +55,12 @@ function useTypewriter(
 }
 
 function getMessageText(message: UIMessage): string {
-  return message.parts
-    .filter((p) => p.type === "text")
-    .map((p) => (p as { type: "text"; text: string }).text)
-    .join("");
+  return stripCitationTokens(
+    message.parts
+      .filter((p) => p.type === "text")
+      .map((p) => (p as { type: "text"; text: string }).text)
+      .join("")
+  );
 }
 
 const markdownComponents: Components = {
