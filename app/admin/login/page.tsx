@@ -22,7 +22,9 @@ export default function AdminLoginPage() {
     });
 
     if (result?.error) {
-      setError("Invalid username or password");
+      setError(
+        result.code === "locked" ? "Too many attempts. Try again in 15 minutes." : "Invalid username or password"
+      );
       setLoading(false);
     } else {
       router.push("/admin");

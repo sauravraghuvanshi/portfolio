@@ -20,10 +20,6 @@ const categoryColors: Record<string, "blue" | "green" | "purple" | "orange" | "r
   "Cost Optimization": "orange",
 };
 
-export async function generateStaticParams() {
-  return getProjects().map((p) => ({ slug: p.id }));
-}
-
 export async function generateMetadata({ params }: ProjectPageProps): Promise<Metadata> {
   const { slug } = await params;
   const project = getProject(slug);

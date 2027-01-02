@@ -14,10 +14,6 @@ interface EventPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateStaticParams() {
-  return getEvents().map((e) => ({ slug: e.slug }));
-}
-
 export async function generateMetadata({ params }: EventPageProps): Promise<Metadata> {
   const { slug } = await params;
   const event = getEvent(slug);

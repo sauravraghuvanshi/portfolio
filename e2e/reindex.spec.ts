@@ -4,7 +4,6 @@ import { runRagPipeline } from "@/lib/ai/rag-pipeline";
 
 test("a reindex that can't switch the chatbot keeps the index it is using", async () => {
   process.env.AZURE_FOUNDRY_PROJECT_ENDPOINT = "https://foundry.test";
-  process.env.AZURE_OPENAI_API_KEY = "test";
   const deleted: string[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (input, init) => {

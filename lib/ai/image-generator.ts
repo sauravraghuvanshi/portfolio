@@ -6,13 +6,10 @@
  *
  * The image model is deployed on a SEPARATE Azure OpenAI resource from the chat model:
  *   - AZURE_OPENAI_IMAGE_ENDPOINT  → image resource endpoint
- *   - AZURE_OPENAI_IMAGE_API_KEY   → image resource API key
  *   - AZURE_OPENAI_IMAGE_DEPLOYMENT → deployment name (default: gpt-image-2-1)
- *
- * Falls back to AZURE_OPENAI_ENDPOINT / AZURE_OPENAI_API_KEY if the image-specific
- * vars are not set (backwards compat for single-resource setups).
  */
 
+import { azureAuth } from "@/lib/azure-credential";
 import { uploadToBlob } from "@/lib/azure-storage";
 
 const isDev = process.env.NODE_ENV === "development";
@@ -34,19 +31,12 @@ export async function generateAndUploadImage(
   prompt: string,
   blobPath: string
 ): Promise<GeneratedImage | null> {
-  // Image-specific env vars take priority; fall back to the main chat resource
-  const endpoint = (
-    process.env.AZURE_OPENAI_IMAGE_ENDPOINT || process.env.AZURE_OPENAI_ENDPOINT
-  )?.replace(/\/+$/, "");
-  const apiKey =
-    process.env.AZURE_OPENAI_IMAGE_API_KEY || process.env.AZURE_OPENAI_API_KEY;
+  const endpoint = process.env.AZURE_OPENAI_IMAGE_ENDPOINT?.replace(/\/+$/, "");
   const deployment =
     process.env.AZURE_OPENAI_IMAGE_DEPLOYMENT || "gpt-image-2-1";
 
-  if (!endpoint || !apiKey) {
-    console.warn(
-      "[image-generator] Missing image endpoint/key. Set AZURE_OPENAI_IMAGE_ENDPOINT + AZURE_OPENAI_IMAGE_API_KEY"
-    );
+  if (!endpoint) {
+    console.warn("[image-generator] Missing image endpoint. Set AZURE_OPENAI_IMAGE_ENDPOINT");
     return null;
   }
 
@@ -58,8 +48,8 @@ export async function generateAndUploadImage(
     const res = await fetch(url, {
       method: "POST",
       headers: {
+        ...(await azureAuth("https://cognitiveservices.azure.com/.default")),
         "Content-Type": "application/json",
-        "api-key": apiKey,
       },
       body: JSON.stringify({
         prompt,

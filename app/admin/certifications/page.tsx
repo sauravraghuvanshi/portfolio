@@ -2,8 +2,10 @@ import Link from "next/link";
 import { getCertifications } from "@/lib/content";
 import { Plus, PenSquare } from "lucide-react";
 import DeleteItemButton from "@/components/admin/DeleteItemButton";
+import { requireAdmin } from "@/lib/require-admin";
 
-export default function AdminCertificationsListPage() {
+export default async function AdminCertificationsListPage() {
+  await requireAdmin();
   const certifications = getCertifications(true);
 
   return (

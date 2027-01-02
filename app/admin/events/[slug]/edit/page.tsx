@@ -1,12 +1,14 @@
 import { notFound } from "next/navigation";
 import { getEvent } from "@/lib/content";
 import EventEditor from "@/components/admin/EventEditor";
+import { requireAdmin } from "@/lib/require-admin";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
 export default async function EditEventPage({ params }: PageProps) {
+  await requireAdmin();
   const { slug } = await params;
   const event = getEvent(slug, true);
 

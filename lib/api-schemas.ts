@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_QUESTION_LENGTH } from "./constants";
 
 /**
  * Build a PATCH-style update schema from a create schema.
@@ -207,6 +208,36 @@ export const ADREntrySchema = z.object({
 });
 
 export const ADREntryUpdateSchema = toUpdateSchema(ADREntrySchema);
+
+// ---------- Chatbot ----------
+/**
+ * A conversation from the chat panel, reduced to who said what. It has to end with the visitor's own
+ * question: the server puts the chatbot's rules in front of that, so without one there would be none.
+ */
+export const ChatRequestSchema = z.object({
+  messages: z
+    .array(
+      z
+        .object({
+          role: z.enum(["user", "assistant"]),
+          parts: z.array(z.object({ type: z.string(), text: z.string().optional() })),
+        })
+        .transform(({ role, parts }) => ({
+          role,
+          content: parts.map((part) => (part.type === "text" ? part.text ?? "" : "")).join(""),
+        }))
+    )
+    .max(10, "Conversation limit reached. Please start a new chat.")
+    .refine((all) => all.at(-1)?.role === "user" && all.at(-1)?.content.trim(), "Please ask a question.")
+    .refine(
+      (all) => all.every((m) => m.role === "assistant" || m.content.length <= MAX_QUESTION_LENGTH),
+      `Questions can be up to ${MAX_QUESTION_LENGTH} characters long.`
+    )
+    .refine(
+      (all) => all.reduce((length, m) => length + m.content.length, 0) <= 20_000,
+      "This conversation is too long. Please start a new chat."
+    ),
+});
 
 // ---------- AI Architecture Advisor ----------
 export const WAF_PILLARS = [

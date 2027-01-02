@@ -1,9 +1,10 @@
 import fs from "fs";
 import path from "path";
-import matter from "gray-matter";
 import type { BlogPostMeta, CaseStudyMeta, Project, Talk, EventMeta, Certification, RadarEntry, TechRadar, ADREntry, ADRGallery } from "./content";
 import { uploadToBlob } from "./azure-storage";
 import { contentDir } from "./content-dir";
+import { withFrontmatter } from "./frontmatter";
+import { writeFileAtomic } from "./write-file";
 const blogDir = path.join(contentDir, "blog");
 
 /** Reject slugs/identifiers that could escape the content directory. */
@@ -40,7 +41,7 @@ function recordDeletion(relativePath: string): void {
   const manifest = readDeletedManifest();
   if (!manifest.includes(relativePath)) {
     manifest.push(relativePath);
-    fs.writeFileSync(deletedManifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf-8");
+    writeFileAtomic(deletedManifestPath, JSON.stringify(manifest, null, 2) + "\n");
   }
 }
 
@@ -48,7 +49,7 @@ export function removeDeletion(relativePath: string): void {
   const manifest = readDeletedManifest();
   const filtered = manifest.filter((p) => p !== relativePath);
   if (filtered.length !== manifest.length) {
-    fs.writeFileSync(deletedManifestPath, JSON.stringify(filtered, null, 2) + "\n", "utf-8");
+    writeFileAtomic(deletedManifestPath, JSON.stringify(filtered, null, 2) + "\n");
   }
 }
 const projectsFile = path.join(contentDir, "projects.json");
@@ -80,8 +81,8 @@ function cleanUndefined(obj: Record<string, unknown>): Record<string, unknown> {
 export function saveBlogPost(meta: BlogPostMeta, content: string): void {
   sanitizeSlug(meta.slug);
   ensureDirs();
-  const frontmatter = matter.stringify(content, cleanUndefined(meta as unknown as Record<string, unknown>));
-  fs.writeFileSync(path.join(blogDir, `${meta.slug}.mdx`), frontmatter, "utf-8");
+  const frontmatter = withFrontmatter(cleanUndefined(meta as unknown as Record<string, unknown>), content);
+  writeFileAtomic(path.join(blogDir, `${meta.slug}.mdx`), frontmatter);
   removeDeletion(`blog/${meta.slug}.mdx`);
 }
 
@@ -99,8 +100,8 @@ export function deleteBlogPost(slug: string): boolean {
 export function saveCaseStudy(meta: CaseStudyMeta, content: string): void {
   sanitizeSlug(meta.slug);
   ensureCaseStudiesDir();
-  const frontmatter = matter.stringify(content, cleanUndefined(meta as unknown as Record<string, unknown>));
-  fs.writeFileSync(path.join(caseStudiesDir, `${meta.slug}.mdx`), frontmatter, "utf-8");
+  const frontmatter = withFrontmatter(cleanUndefined(meta as unknown as Record<string, unknown>), content);
+  writeFileAtomic(path.join(caseStudiesDir, `${meta.slug}.mdx`), frontmatter);
   removeDeletion(`case-studies/${meta.slug}.mdx`);
 }
 
@@ -122,7 +123,7 @@ function readProjects(): Project[] {
 }
 
 function writeProjects(projects: Project[]): void {
-  fs.writeFileSync(projectsFile, JSON.stringify(projects, null, 2), "utf-8");
+  writeFileAtomic(projectsFile, JSON.stringify(projects, null, 2));
 }
 
 export function saveProject(project: Project): void {
@@ -155,7 +156,7 @@ function readTalks(): Talk[] {
 }
 
 function writeTalks(talks: Talk[]): void {
-  fs.writeFileSync(talksFile, JSON.stringify(talks, null, 2), "utf-8");
+  writeFileAtomic(talksFile, JSON.stringify(talks, null, 2));
 }
 
 export function saveTalk(talk: Talk): void {
@@ -188,7 +189,7 @@ function readEvents(): EventMeta[] {
 }
 
 function writeEvents(events: EventMeta[]): void {
-  fs.writeFileSync(eventsFile, JSON.stringify(events, null, 2), "utf-8");
+  writeFileAtomic(eventsFile, JSON.stringify(events, null, 2));
 }
 
 function readOverrides(): Record<string, Partial<EventMeta>> {
@@ -198,7 +199,7 @@ function readOverrides(): Record<string, Partial<EventMeta>> {
 }
 
 function writeOverrides(overrides: Record<string, Partial<EventMeta>>): void {
-  fs.writeFileSync(eventsOverridesFile, JSON.stringify(overrides, null, 2), "utf-8");
+  writeFileAtomic(eventsOverridesFile, JSON.stringify(overrides, null, 2));
 }
 
 export function saveEvent(event: EventMeta): void {
@@ -245,7 +246,7 @@ function readCertifications(): Certification[] {
 }
 
 function writeCertifications(certs: Certification[]): void {
-  fs.writeFileSync(certificationsFile, JSON.stringify(certs, null, 2), "utf-8");
+  writeFileAtomic(certificationsFile, JSON.stringify(certs, null, 2));
 }
 
 export function saveCertification(cert: Certification): void {
@@ -282,7 +283,7 @@ function readTechRadar(): TechRadar {
 }
 
 function writeTechRadar(radar: TechRadar): void {
-  fs.writeFileSync(techRadarFile, JSON.stringify(radar, null, 2) + "\n", "utf-8");
+  writeFileAtomic(techRadarFile, JSON.stringify(radar, null, 2) + "\n");
 }
 
 export function saveRadarEntry(entry: RadarEntry): void {
@@ -320,7 +321,7 @@ function readADRGallery(): ADRGallery {
 }
 
 function writeADRGallery(gallery: ADRGallery): void {
-  fs.writeFileSync(decisionsFile, JSON.stringify(gallery, null, 2) + "\n", "utf-8");
+  writeFileAtomic(decisionsFile, JSON.stringify(gallery, null, 2) + "\n");
 }
 
 export function saveADREntry(entry: ADREntry): void {

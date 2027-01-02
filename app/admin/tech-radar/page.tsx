@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTechRadar } from "@/lib/content";
 import { Plus, PenSquare } from "lucide-react";
 import DeleteItemButton from "@/components/admin/DeleteItemButton";
+import { requireAdmin } from "@/lib/require-admin";
 
 const RING_BADGE: Record<string, string> = {
   adopt: "bg-emerald-500/15 text-emerald-400",
@@ -10,7 +11,8 @@ const RING_BADGE: Record<string, string> = {
   hold: "bg-red-500/15 text-red-400",
 };
 
-export default function AdminTechRadarPage() {
+export default async function AdminTechRadarPage() {
+  await requireAdmin();
   const radar = getTechRadar(true);
   const entries = radar?.entries ?? [];
 

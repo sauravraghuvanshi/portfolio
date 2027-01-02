@@ -1,12 +1,14 @@
 import { notFound } from "next/navigation";
 import { getProjects } from "@/lib/content";
 import ProjectEditor from "@/components/admin/ProjectEditor";
+import { requireAdmin } from "@/lib/require-admin";
 
 interface PageProps {
   params: Promise<{ id: string }>;
 }
 
 export default async function EditProjectPage({ params }: PageProps) {
+  await requireAdmin();
   const { id } = await params;
   const project = getProjects(true).find((p) => p.id === id);
 

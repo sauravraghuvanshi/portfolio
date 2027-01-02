@@ -2,8 +2,10 @@ import Link from "next/link";
 import { getAllCaseStudies } from "@/lib/content";
 import { Plus, PenSquare, Eye } from "lucide-react";
 import DeleteItemButton from "@/components/admin/DeleteItemButton";
+import { requireAdmin } from "@/lib/require-admin";
 
-export default function AdminCaseStudiesListPage() {
+export default async function AdminCaseStudiesListPage() {
+  await requireAdmin();
   const allStudies = getAllCaseStudies(true);
 
   return (

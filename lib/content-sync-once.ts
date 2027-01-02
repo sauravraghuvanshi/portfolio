@@ -23,6 +23,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { contentDir, bundledContentDir } from "./content-dir";
+import { writeFileAtomic } from "./write-file";
 
 type Placeholders = Record<string, unknown[]>;
 
@@ -89,7 +90,7 @@ function resolvePaths(file: string) {
 /** Seed a missing persistent file straight from the bundle. */
 function seed(bundledPath: string, persistentPath: string, file: string) {
   fs.mkdirSync(path.dirname(persistentPath), { recursive: true });
-  fs.copyFileSync(bundledPath, persistentPath);
+  writeFileAtomic(persistentPath, fs.readFileSync(bundledPath, "utf-8"));
   console.log(`[content-sync] seeded ${file} from bundle`);
 }
 
@@ -97,7 +98,7 @@ function overwrite(file: string) {
   const paths = resolvePaths(file);
   if (!paths) return;
   fs.mkdirSync(path.dirname(paths.persistentPath), { recursive: true });
-  fs.copyFileSync(paths.bundledPath, paths.persistentPath);
+  writeFileAtomic(paths.persistentPath, fs.readFileSync(paths.bundledPath, "utf-8"));
   console.log(`[content-sync] overwrote ${file} from bundle`);
 }
 
@@ -160,7 +161,7 @@ function fieldMerge(file: string, spec: MergeSpec) {
 
   if (changes > 0) {
     try {
-      fs.writeFileSync(persistentPath, JSON.stringify(persistent, null, 2) + "\n", "utf-8");
+      writeFileAtomic(persistentPath, JSON.stringify(persistent, null, 2) + "\n");
       console.log(`[content-sync] field-merged ${file}: ${changes} change(s)`);
     } catch (e) {
       console.warn(`[content-sync] ${file}: write failed — ${(e as Error).message}`);

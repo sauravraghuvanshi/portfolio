@@ -1,6 +1,16 @@
 ﻿import { getProfile, getCertifications } from "@/lib/content";
 import { JOB_TITLE, SITE_URL } from "@/lib/constants";
 
+/** "<" is escaped because a title containing "</script>" would otherwise end the block and start a script. */
+function JsonLd({ schema }: { schema: object }) {
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }}
+    />
+  );
+}
+
 export function PersonSchema() {
   const profile = getProfile();
   const certifications = getCertifications();
@@ -48,12 +58,7 @@ export function PersonSchema() {
     ),
   };
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-    />
-  );
+  return <JsonLd schema={schema} />;
 }
 
 export function WebSiteSchema() {
@@ -78,12 +83,7 @@ export function WebSiteSchema() {
     },
   };
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-    />
-  );
+  return <JsonLd schema={schema} />;
 }
 
 interface BlogPostSchemaProps {
@@ -112,12 +112,7 @@ export function BlogPostSchema({ title, description, slug, tags, datePublished, 
     publisher: { "@id": `${SITE_URL}/#person` },
   };
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-    />
-  );
+  return <JsonLd schema={schema} />;
 }
 
 interface CaseStudySchemaProps {
@@ -150,12 +145,7 @@ export function CaseStudySchema({ title, description, slug, tags, datePublished 
     },
   };
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-    />
-  );
+  return <JsonLd schema={schema} />;
 }
 
 // --- Project Schema ---
@@ -190,12 +180,7 @@ export function ProjectSchema({ title, description, slug, tags, year }: ProjectS
     },
   };
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-    />
-  );
+  return <JsonLd schema={schema} />;
 }
 
 // --- BreadcrumbList Schema ---
@@ -217,12 +202,7 @@ export function BreadcrumbListSchema({ items }: { items: BreadcrumbItem[] }) {
     })),
   };
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-    />
-  );
+  return <JsonLd schema={schema} />;
 }
 
 // --- SpeakingEvent Schema ---
@@ -253,10 +233,5 @@ export function SpeakingEventSchema({ title, slug, year, format, topic, summary,
     ...(format === "Organizer" ? { organizer: { "@id": `${SITE_URL}/#person` } } : {}),
   };
 
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-    />
-  );
+  return <JsonLd schema={schema} />;
 }

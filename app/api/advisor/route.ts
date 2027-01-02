@@ -1,16 +1,10 @@
 import { streamFoundryAgent } from "@/lib/ai/foundry-agent";
 import { buildAdvisorSystemPrompt } from "@/lib/ai/advisor-prompt";
 import { AdvisorRequestSchema, AdvisorResultSchema } from "@/lib/api-schemas";
-import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { refuseSite, refuseVisitor } from "@/lib/rate-limit";
 import type { ChatMessage } from "@/types/foundry";
 
 export const maxDuration = 120;
-
-function getClientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return req.headers.get("x-real-ip") ?? "unknown";
-}
 
 function sse(data: unknown): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`);
@@ -48,13 +42,9 @@ function buildUserMessage(parsed: {
 }
 
 export async function POST(req: Request) {
-  const ip = getClientIp(req);
-
   // Tighter limit than the chatbot — each advisor call fans out into multiple MCP searches.
-  const rl = checkRateLimit(`advisor:${ip}`, { limit: 5, windowSeconds: 3600 });
-  if (!rl.allowed) {
-    return rateLimitResponse(rl.resetInSeconds);
-  }
+  const refused = refuseVisitor(req, "advisor", { limit: 5, windowSeconds: 3600 });
+  if (refused) return refused;
 
   let body: unknown;
   try {
@@ -74,6 +64,9 @@ export async function POST(req: Request) {
     );
   }
 
+  const full = refuseSite("advisor", 40);
+  if (full) return full;
+
   const userMessage = buildUserMessage(parsed.data);
   const messages: ChatMessage[] = [{ role: "user", content: userMessage }];
   const systemPrompt = buildAdvisorSystemPrompt();
@@ -85,7 +78,7 @@ export async function POST(req: Request) {
       let buffer = "";
       try {
         // stateful=true is required for MCP approval loops (Lesson 64).
-        for await (const event of streamFoundryAgent(systemPrompt, messages, "advisor", true)) {
+        for await (const event of streamFoundryAgent(systemPrompt, messages, "advisor", true, 16_000)) {
           if (event.type === "text-delta") {
             buffer += event.text;
             controller.enqueue(sse({ type: "delta", text: event.text }));

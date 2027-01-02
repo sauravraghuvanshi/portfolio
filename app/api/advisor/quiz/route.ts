@@ -1,16 +1,10 @@
 import { streamFoundryAgent } from "@/lib/ai/foundry-agent";
 import { buildAdvisorQuizSystemPrompt } from "@/lib/ai/advisor-quiz-prompt";
 import { QuizGenerateRequestSchema, QuizSchema } from "@/lib/api-schemas";
-import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { refuseSite, refuseVisitor } from "@/lib/rate-limit";
 import type { ChatMessage } from "@/types/foundry";
 
 export const maxDuration = 120;
-
-function getClientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return req.headers.get("x-real-ip") ?? "unknown";
-}
 
 function sse(data: unknown): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`);
@@ -26,14 +20,10 @@ function extractJson(raw: string): string {
 }
 
 export async function POST(req: Request) {
-  const ip = getClientIp(req);
-
   // 10 quiz generations per IP per day. Cheaper than advisor (no MCP),
   // but still a Foundry call — keep it bounded.
-  const rl = checkRateLimit(`advisor-quiz:${ip}`, { limit: 10, windowSeconds: 86400 });
-  if (!rl.allowed) {
-    return rateLimitResponse(rl.resetInSeconds);
-  }
+  const refused = refuseVisitor(req, "advisor-quiz", { limit: 10, windowSeconds: 86400 });
+  if (refused) return refused;
 
   let body: unknown;
   try {
@@ -53,6 +43,9 @@ export async function POST(req: Request) {
     );
   }
 
+  const full = refuseSite("advisor-quiz", 40);
+  if (full) return full;
+
   const userMessage =
     `Generate the WAF quiz for the workload described below. Tailor questions to the brief where possible.\n\n` +
     `**Brief:** ${parsed.data.brief}`;
@@ -68,7 +61,7 @@ export async function POST(req: Request) {
       try {
         // No MCP needed for quiz generation — stateless is fine, but we keep
         // it consistent with the advisor agent (stateful=true).
-        for await (const event of streamFoundryAgent(systemPrompt, messages, "advisor", true)) {
+        for await (const event of streamFoundryAgent(systemPrompt, messages, "advisor", true, 16_000)) {
           if (event.type === "text-delta") {
             buffer += event.text;
             controller.enqueue(sse({ type: "delta", text: event.text }));

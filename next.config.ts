@@ -13,13 +13,17 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "img.youtube.com",
         pathname: "/vi/**",
+        search: "",
       },
       {
         protocol: "https",
         hostname: "sauravportfoliomedia.blob.core.windows.net",
         pathname: "/blog-images/**",
+        search: "",
       },
     ],
+    // Resized copies share the disk with the site's content, so they get a ceiling.
+    maximumDiskCacheSize: 500 * 1024 * 1024,
   },
   experimental: {
     optimizePackageImports: ["lucide-react", "framer-motion"],
@@ -35,7 +39,8 @@ const nextConfig: NextConfig = {
           key: "Content-Security-Policy",
           value: [
             "default-src 'self'",
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.monitor.azure.com",
+            // React's development build needs eval; the published site does not.
+            `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: blob: https://img.youtube.com https://sauravportfoliomedia.blob.core.windows.net https://i.ytimg.com",
             "font-src 'self'",

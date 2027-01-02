@@ -17,10 +17,12 @@ import { MotionCard } from "@/components/admin/ui/MotionCard";
 import { SectionHeading } from "@/components/admin/ui/SectionHeading";
 import { ServiceCard } from "@/components/admin/infra/ServiceCard";
 import { PipelineFlow } from "@/components/admin/infra/PipelineFlow";
+import { requireAdmin } from "@/lib/require-admin";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminInfraPage() {
+export default async function AdminInfraPage() {
+  await requireAdmin();
   const m = getInfraMetrics();
 
   const operational = m.services.filter((s) => s.status === "operational").length;

@@ -1,14 +1,22 @@
 import fs from "fs";
 import path from "path";
-import matter from "gray-matter";
 import { cache } from "react";
 import { contentDir } from "./content-dir";
 import { ensureContentSynced } from "./content-sync-once";
+import { parseFrontmatter } from "./frontmatter";
 
 export function normalizeCategory(cat: unknown): string[] {
   if (Array.isArray(cat)) return cat.filter((c): c is string => typeof c === "string");
   if (typeof cat === "string" && cat.trim()) return [cat.trim()];
   return [];
+}
+
+/** One article, or null. The slug comes from the address bar, so it may only name a file in this folder. */
+function readArticle(folder: "blog" | "case-studies", slug: string) {
+  if (!/^[\w-]+$/.test(slug)) return null;
+  const filePath = path.join(contentDir, folder, `${slug}.mdx`);
+  if (!fs.existsSync(filePath)) return null;
+  return parseFrontmatter(fs.readFileSync(filePath, "utf-8").replace(/^\uFEFF/, ""));
 }
 
 export interface CaseStudyMeta {
@@ -40,10 +48,9 @@ export function getCaseStudySlugs(): string[] {
 }
 
 export function getCaseStudy(slug: string): CaseStudy | null {
-  const filePath = path.join(contentDir, "case-studies", `${slug}.mdx`);
-  if (!fs.existsSync(filePath)) return null;
-  const raw = fs.readFileSync(filePath, "utf-8");
-  const { data, content } = matter(raw);
+  const article = readArticle("case-studies", slug);
+  if (!article) return null;
+  const { data, content } = article;
   return { ...(data as CaseStudyMeta), category: normalizeCategory(data.category), status: (data.status as "published" | "draft") ?? "published", content };
 }
 
@@ -362,10 +369,9 @@ export function getBlogSlugs(): string[] {
 }
 
 export function getBlogPost(slug: string): BlogPost | null {
-  const filePath = path.join(contentDir, "blog", `${slug}.mdx`);
-  if (!fs.existsSync(filePath)) return null;
-  const raw = fs.readFileSync(filePath, "utf-8").replace(/^\uFEFF/, "");
-  const { data, content } = matter(raw);
+  const article = readArticle("blog", slug);
+  if (!article) return null;
+  const { data, content } = article;
   const meta = data as BlogPostMeta;
   meta.category = normalizeCategory(meta.category);
   if (!meta.readingTime) {

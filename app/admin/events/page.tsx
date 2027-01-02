@@ -2,8 +2,10 @@ import Link from "next/link";
 import { getEvents } from "@/lib/content";
 import { Plus, PenSquare } from "lucide-react";
 import DeleteItemButton from "@/components/admin/DeleteItemButton";
+import { requireAdmin } from "@/lib/require-admin";
 
-export default function AdminEventsListPage() {
+export default async function AdminEventsListPage() {
+  await requireAdmin();
   const allEvents = getEvents(true);
 
   return (

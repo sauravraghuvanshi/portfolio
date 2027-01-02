@@ -1,61 +1,23 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
+import { checkLogin, sessionKey } from "@/lib/admin-login";
 
-// ─── Brute-force protection ───────────────────────────────────
-const failedAttempts = new Map<string, { count: number; lockUntil: number }>();
-const MAX_FAILURES = 5;
-const BASE_LOCKOUT_MS = 30_000; // 30 seconds
-const MAX_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
-
-function checkLoginLock(key: string): string | null {
-  const entry = failedAttempts.get(key);
-  if (!entry) return null;
-  if (Date.now() < entry.lockUntil) {
-    const secsLeft = Math.ceil((entry.lockUntil - Date.now()) / 1000);
-    return `Too many failed attempts. Try again in ${secsLeft}s.`;
-  }
-  return null;
-}
-
-function recordFailure(key: string): void {
-  const entry = failedAttempts.get(key) ?? { count: 0, lockUntil: 0 };
-  entry.count++;
-  if (entry.count >= MAX_FAILURES) {
-    const lockout = Math.min(BASE_LOCKOUT_MS * Math.pow(2, entry.count - MAX_FAILURES), MAX_LOCKOUT_MS);
-    entry.lockUntil = Date.now() + lockout;
-    console.warn(`[auth] Login locked for ${lockout / 1000}s after ${entry.count} failures (key: ${key})`);
-  }
-  failedAttempts.set(key, entry);
-}
-
-function clearFailures(key: string): void {
-  failedAttempts.delete(key);
+class TooManyAttempts extends CredentialsSignin {
+  code = "locked";
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  session: { strategy: "jwt", maxAge: 12 * 60 * 60 },
   providers: [
     Credentials({
       credentials: {
         username: { label: "Username", type: "text" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
-        // Use username as brute-force key (no IP available in authorize callback)
-        const key = String(credentials?.username ?? "unknown");
-
-        const lockMsg = checkLoginLock(key);
-        if (lockMsg) throw new Error(lockMsg);
-
-        if (
-          credentials?.username === process.env.ADMIN_USERNAME &&
-          credentials?.password === process.env.ADMIN_PASSWORD
-        ) {
-          clearFailures(key);
-          return { id: "1", name: "Saurav Raghuvanshi", email: "admin" };
-        }
-
-        recordFailure(key);
-        return null;
+      async authorize(credentials, request) {
+        const result = await checkLogin(credentials, request.headers);
+        if (result === "locked") throw new TooManyAttempts();
+        return result === "ok" ? { id: "1", name: "Saurav Raghuvanshi", email: "admin" } : null;
       },
     }),
   ],
@@ -64,10 +26,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   callbacks: {
     async jwt({ token, user }) {
+      const key = await sessionKey();
       if (user) {
         token.id = user.id;
+        token.key = key;
       }
-      return token;
+      return token.key === key ? token : null;
     },
     async session({ session, token }) {
       if (token?.id && session.user) {

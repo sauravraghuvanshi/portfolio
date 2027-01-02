@@ -1,12 +1,14 @@
 import { notFound } from "next/navigation";
 import { getCertifications } from "@/lib/content";
 import CertificationEditor from "@/components/admin/CertificationEditor";
+import { requireAdmin } from "@/lib/require-admin";
 
 interface PageProps {
   params: Promise<{ code: string }>;
 }
 
 export default async function EditCertificationPage({ params }: PageProps) {
+  await requireAdmin();
   const { code } = await params;
   const decoded = decodeURIComponent(code);
   const cert = getCertifications(true).find((c) => c.code === decoded);

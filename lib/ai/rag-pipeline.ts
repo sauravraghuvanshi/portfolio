@@ -3,7 +3,6 @@
  *
  * Reusable module that can be called from:
  *   - API route (POST /api/admin/reindex)
- *   - Standalone script (scripts/build-portfolio-rag.mjs)
  */
 
 import {
@@ -15,6 +14,7 @@ import {
   getAllBlogPosts,
   getAllCaseStudies,
 } from "@/lib/content";
+import { azureAuth } from "@/lib/azure-credential";
 import { getFoundryHeaders } from "./foundry-agent";
 
 const API_VERSION = "2025-05-15-preview";
@@ -37,20 +37,21 @@ export interface PipelineResult {
 
 // ─── Foundry API helpers ──────────────────────────────────────────
 
+const auth = () => azureAuth("https://ai.azure.com/.default");
+
 function apiUrl(endpoint: string, subPath: string): string {
   return `${endpoint.replace(/\/$/, "")}/${subPath}?api-version=${API_VERSION}`;
 }
 
 async function apiFetch(
   endpoint: string,
-  apiKey: string,
   subPath: string,
   options: RequestInit = {}
 ) {
   const url = apiUrl(endpoint, subPath);
   const res = await fetch(url, {
     ...options,
-    headers: { "api-key": apiKey, ...options.headers },
+    headers: { ...(await auth()), ...options.headers },
   });
   if (!res.ok) {
     const text = await res.text();
@@ -61,7 +62,6 @@ async function apiFetch(
 
 async function uploadFile(
   endpoint: string,
-  apiKey: string,
   name: string,
   content: string
 ) {
@@ -73,7 +73,7 @@ async function uploadFile(
 
   const res = await fetch(url, {
     method: "POST",
-    headers: { "api-key": apiKey },
+    headers: await auth(),
     body: form,
   });
 
@@ -86,13 +86,12 @@ async function uploadFile(
 
 async function deleteResource(
   endpoint: string,
-  apiKey: string,
   subPath: string
 ) {
   const url = apiUrl(endpoint, subPath);
   const res = await fetch(url, {
     method: "DELETE",
-    headers: { "api-key": apiKey },
+    headers: await auth(),
   });
   if (!res.ok && res.status !== 404) {
     const text = await res.text();
@@ -102,13 +101,12 @@ async function deleteResource(
 
 async function pollVectorStore(
   endpoint: string,
-  apiKey: string,
   vsId: string,
   timeoutMs = 120_000
 ) {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
-    const vs = await apiFetch(endpoint, apiKey, `openai/vector_stores/${vsId}`);
+    const vs = await apiFetch(endpoint, `openai/vector_stores/${vsId}`);
     if (vs.status === "completed") return vs;
     if (vs.status === "failed" || vs.status === "cancelled") {
       throw new Error(`Vector store ${vsId} ${vs.status}`);
@@ -382,13 +380,9 @@ function extractCaseStudiesDocs(): RagDocument[] {
 
 export async function runRagPipeline(): Promise<PipelineResult> {
   const projectEndpoint = process.env.AZURE_FOUNDRY_PROJECT_ENDPOINT;
-  const apiKey = process.env.AZURE_OPENAI_API_KEY;
 
-  if (!projectEndpoint || !apiKey) {
-    return {
-      status: "error",
-      error: "Missing AZURE_FOUNDRY_PROJECT_ENDPOINT or AZURE_OPENAI_API_KEY",
-    };
+  if (!projectEndpoint) {
+    return { status: "error", error: "Missing AZURE_FOUNDRY_PROJECT_ENDPOINT" };
   }
 
   const ep = projectEndpoint;
@@ -410,7 +404,7 @@ export async function runRagPipeline(): Promise<PipelineResult> {
   let oldStoreIds: string[] = [];
   let oldFileIds: string[] = [];
   try {
-    const stores = await apiFetch(ep, apiKey, "openai/vector_stores");
+    const stores = await apiFetch(ep, "openai/vector_stores");
     const storeList = stores.data || stores;
     oldStoreIds = (Array.isArray(storeList) ? storeList : [])
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -418,7 +412,7 @@ export async function runRagPipeline(): Promise<PipelineResult> {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .map((s: any) => s.id);
 
-    const files = await apiFetch(ep, apiKey, "openai/files");
+    const files = await apiFetch(ep, "openai/files");
     const fileList = files.data || files;
     oldFileIds = (Array.isArray(fileList) ? fileList : [])
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -439,7 +433,7 @@ export async function runRagPipeline(): Promise<PipelineResult> {
   const fileIds: string[] = [];
   for (const doc of docs) {
     try {
-      const result = await uploadFile(ep, apiKey, doc.name, doc.content);
+      const result = await uploadFile(ep, doc.name, doc.content);
       fileIds.push(result.id);
     } catch (err) {
       console.error(
@@ -455,7 +449,7 @@ export async function runRagPipeline(): Promise<PipelineResult> {
 
   // Step 4: Create new vector store
   log("[reindex] Creating vector store...");
-  const vs = await apiFetch(ep, apiKey, "openai/vector_stores", {
+  const vs = await apiFetch(ep, "openai/vector_stores", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name: VECTOR_STORE_NAME, file_ids: fileIds }),
@@ -463,7 +457,7 @@ export async function runRagPipeline(): Promise<PipelineResult> {
 
   // Step 5: Poll until ready
   log(`[reindex] Polling vector store ${vs.id}...`);
-  const readyVs = await pollVectorStore(ep, apiKey, vs.id);
+  const readyVs = await pollVectorStore(ep, vs.id);
   log(
     `[reindex] Vector store ready — ${readyVs.file_counts?.completed ?? "?"} files indexed`
   );
@@ -475,8 +469,8 @@ export async function runRagPipeline(): Promise<PipelineResult> {
   } catch (err) {
     // The chatbot is still using the old store, so keep that one and drop the new one.
     await Promise.allSettled([
-      deleteResource(ep, apiKey, `openai/vector_stores/${vs.id}`),
-      ...fileIds.map((id) => deleteResource(ep, apiKey, `openai/files/${id}`)),
+      deleteResource(ep, `openai/vector_stores/${vs.id}`),
+      ...fileIds.map((id) => deleteResource(ep, `openai/files/${id}`)),
     ]);
     const reason = err instanceof Error ? err.message : String(err);
     console.error("[reindex] Could not switch the chatbot to the new index:", reason);
@@ -487,7 +481,7 @@ export async function runRagPipeline(): Promise<PipelineResult> {
   log("[reindex] Cleaning up old resources...");
   for (const id of oldStoreIds) {
     try {
-      await deleteResource(ep, apiKey, `openai/vector_stores/${id}`);
+      await deleteResource(ep, `openai/vector_stores/${id}`);
       log(`[reindex]   Deleted old vector store: ${id}`);
     } catch {
       /* ignore cleanup errors */
@@ -498,7 +492,7 @@ export async function runRagPipeline(): Promise<PipelineResult> {
   for (const id of oldFileIds) {
     if (newFileSet.has(id)) continue;
     try {
-      await deleteResource(ep, apiKey, `openai/files/${id}`);
+      await deleteResource(ep, `openai/files/${id}`);
     } catch {
       /* ignore cleanup errors */
     }

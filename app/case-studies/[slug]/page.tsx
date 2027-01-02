@@ -4,6 +4,7 @@ import { getCaseStudy, getAllCaseStudies } from "@/lib/content";
 import { compileMDX } from "next-mdx-remote/rsc";
 import remarkGfm from "remark-gfm";
 import { sharedMDXComponents } from "@/lib/mdx-components";
+import { remarkSafeTags } from "@/lib/safe-markup";
 import { ArrowLeft, ArrowRight, Clock, User, Building2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { CaseStudySchema, BreadcrumbListSchema } from "@/components/JsonLd";
@@ -50,7 +51,7 @@ export default async function CaseStudyPage({ params }: CaseStudyPageProps) {
       options: {
         parseFrontmatter: false,
         mdxOptions: {
-          remarkPlugins: [remarkGfm],
+          remarkPlugins: [remarkGfm, remarkSafeTags],
         },
       },
       components: sharedMDXComponents,

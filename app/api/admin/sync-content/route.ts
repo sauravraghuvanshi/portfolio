@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import fs from "node:fs";
 import path from "node:path";
 import { contentDir, bundledContentDir } from "@/lib/content-dir";
+import { writeFileAtomic } from "@/lib/write-file";
 import { revalidatePath } from "next/cache";
 
 /**
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
   try {
     if (mode === "overwrite" || !fs.existsSync(persistentPath)) {
       fs.mkdirSync(path.dirname(persistentPath), { recursive: true });
-      fs.copyFileSync(bundledPath, persistentPath);
+      writeFileAtomic(persistentPath, fs.readFileSync(bundledPath, "utf-8"));
       revalidatePath("/", "layout");
       return NextResponse.json({
         ok: true,
@@ -118,7 +119,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    fs.writeFileSync(persistentPath, JSON.stringify(persistent, null, 2) + "\n", "utf-8");
+    writeFileAtomic(persistentPath, JSON.stringify(persistent, null, 2) + "\n");
     revalidatePath("/", "layout");
     return NextResponse.json({ ok: true, mode, file, changes, count: changes.length });
   } catch (e) {

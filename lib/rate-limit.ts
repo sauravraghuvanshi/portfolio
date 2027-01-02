@@ -2,6 +2,7 @@
  * Simple in-memory rate limiter.
  * No external dependencies — uses a Map with automatic cleanup.
  */
+import { clientIp } from "./client-ip";
 
 interface RateLimitEntry {
   count: number;
@@ -65,6 +66,29 @@ export function checkRateLimit(
     remaining: 0,
     resetInSeconds: Math.ceil((entry.resetTime - now) / 1000),
   };
+}
+
+/** Forget a key's count, for example after a correct password. */
+export function clearRateLimit(key: string): void {
+  store.delete(key);
+}
+
+/**
+ * First check for the public AI endpoints, which cost money on every call: refuse requests sent by other
+ * websites and visitors over their own limit. Returns the refusal, or null when the request may go on.
+ */
+export function refuseVisitor(req: Request, name: string, config: RateLimitConfig): Response | null {
+  if (req.headers.get("sec-fetch-site") === "cross-site") {
+    return Response.json({ error: "Requests from other websites are not allowed." }, { status: 403 });
+  }
+  const { allowed, resetInSeconds } = checkRateLimit(`${name}:${clientIp(req.headers)}`, config);
+  return allowed ? null : rateLimitResponse(resetInSeconds);
+}
+
+/** Last check before the model is called: a daily limit for all visitors together, so the bill has a ceiling. */
+export function refuseSite(name: string, perDay: number): Response | null {
+  const { allowed, resetInSeconds } = checkRateLimit(`${name}:all`, { limit: perDay, windowSeconds: 86_400 });
+  return allowed ? null : rateLimitResponse(resetInSeconds);
 }
 
 /**

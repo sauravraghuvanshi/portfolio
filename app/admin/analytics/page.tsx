@@ -14,6 +14,7 @@ import { MotionCard } from "@/components/admin/ui/MotionCard";
 import { SectionHeading } from "@/components/admin/ui/SectionHeading";
 import { ContentTimelineChart } from "@/components/admin/charts/ContentTimelineChart";
 import { CategoryBarChart } from "@/components/admin/charts/CategoryBarChart";
+import { requireAdmin } from "@/lib/require-admin";
 
 // Traffic is buffered in memory and flushed debounced, so a cached render would
 // show stale counters. Matches `/admin` and `/admin/seo`.
@@ -36,7 +37,8 @@ function formatDay(iso: string): string {
       });
 }
 
-export default function AnalyticsPage() {
+export default async function AnalyticsPage() {
+  await requireAdmin();
   const a = getAnalyticsMetrics();
 
   return (

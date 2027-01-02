@@ -1,6 +1,6 @@
 import { MetadataRoute } from "next";
 import {
-  getCaseStudySlugs,
+  getAllCaseStudies,
   getAllBlogPosts,
   getProjects,
   getEvents,
@@ -15,12 +15,12 @@ function yearEnd(year: number): Date {
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = SITE_URL;
-  const slugs = getCaseStudySlugs();
+  const caseStudies = getAllCaseStudies();
   const blogPosts = getAllBlogPosts();
   const projects = getProjects();
   const events = getEvents();
 
-  const caseStudyUrls = slugs.map((slug) => ({
+  const caseStudyUrls = caseStudies.map(({ slug }) => ({
     url: `${baseUrl}/case-studies/${slug}`,
     lastModified: new Date(),
     changeFrequency: "monthly" as const,

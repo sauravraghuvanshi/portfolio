@@ -15,12 +15,6 @@ export interface ContentTypeConfig {
   aboutMyWork?: boolean; // the piece documents something the author did, so the writer gets his past work
 }
 
-export interface GroundingResult {
-  title: string;
-  url: string;
-  snippet: string;
-}
-
 export interface AIWriterPayload {
   contentType: AIContentType;
   title: string;

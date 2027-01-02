@@ -1,39 +1,12 @@
-import {
-  ManagedIdentityCredential,
-  AzureCliCredential,
-  type TokenCredential,
-} from "@azure/identity";
+import { azureAuth } from "@/lib/azure-credential";
 import type { ChatMessage, FoundryStreamEvent } from "@/types/foundry";
 
 const isDev = process.env.NODE_ENV === "development";
 const log = isDev ? console.log : () => {};
 
-let cachedCredential: TokenCredential | null = null;
-
-function getCredential(): TokenCredential {
-  if (!cachedCredential) {
-    if (process.env.WEBSITE_SITE_NAME) {
-      log("[foundry-agent] Using ManagedIdentityCredential (App Service)");
-      cachedCredential = new ManagedIdentityCredential();
-    } else {
-      // `tenantId` always asks for the CLI's default account. With several accounts
-      // signed in, `subscription` picks the one that owns the Foundry resource.
-      const subscription = process.env.AZURE_SUBSCRIPTION_ID;
-      const tenantId = process.env.AZURE_TENANT_ID;
-      log("[foundry-agent] Using AzureCliCredential (local dev)");
-      cachedCredential = new AzureCliCredential(
-        subscription ? { subscription } : tenantId ? { tenantId } : undefined
-      );
-    }
-  }
-  return cachedCredential;
-}
-
 /** Bearer headers for the Foundry project endpoint. */
 export async function getFoundryHeaders(): Promise<Record<string, string>> {
-  const token = await getCredential().getToken("https://ai.azure.com/.default");
-  if (!token) throw new Error("Failed to acquire AAD token for ai.azure.com");
-  return { Authorization: `Bearer ${token.token}`, "Content-Type": "application/json" };
+  return { ...(await azureAuth("https://ai.azure.com/.default")), "Content-Type": "application/json" };
 }
 
 /** Extract plain text from a chat message */
@@ -165,12 +138,14 @@ export async function* parseSSE(
  *   the approval loop continuation uses previous_response_id, which only works when
  *   the server has stored the prior response state. The application-scoped endpoint
  *   is stateless and cannot process previous_response_id, causing empty responses.
+ * @param maxOutputTokens - Longest answer to pay for, whatever the visitor asks.
  */
 export async function* streamFoundryAgent(
   systemPrompt: string,
   messages: ChatMessage[],
   label = "foundry-agent-stream",
-  stateful = false
+  stateful = false,
+  maxOutputTokens?: number
 ): AsyncGenerator<FoundryStreamEvent> {
   const projectEndpoint = process.env.AZURE_FOUNDRY_PROJECT_ENDPOINT;
   const agentName = process.env.AZURE_FOUNDRY_AGENT_NAME;
@@ -215,6 +190,7 @@ export async function* streamFoundryAgent(
       input: currentInput,
       store: stateful,
       stream: true,
+      max_output_tokens: maxOutputTokens,
     };
     if (stateful) {
       body.agent_reference = { type: "agent_reference", name: agentName };

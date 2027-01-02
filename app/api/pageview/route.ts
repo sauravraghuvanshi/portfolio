@@ -9,18 +9,14 @@
  * `sendBeacon` and cannot act on an error, so surfacing one buys nothing and a
  * failed analytics write must never look like a broken page.
  */
+import sitemap from "@/app/sitemap";
 import { PageViewSchema } from "@/lib/api-schemas";
 import { recordPageView } from "@/lib/analytics-store";
+import { clientIp } from "@/lib/client-ip";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function getClientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return req.headers.get("x-real-ip") ?? "unknown";
-}
 
 /** Crawlers announce themselves; honouring that keeps the numbers about humans. */
 const BOT_UA =
@@ -29,7 +25,7 @@ const BOT_UA =
 const NO_CONTENT = new Response(null, { status: 204 });
 
 export async function POST(req: Request) {
-  const ip = getClientIp(req);
+  const ip = clientIp(req.headers);
 
   // Generous ceiling: a real reader browsing hard stays far below it, while a
   // scripted loop trying to inflate the counter hits it quickly.
@@ -49,12 +45,10 @@ export async function POST(req: Request) {
   const parsed = PageViewSchema.safeParse(body);
   if (!parsed.success) return NO_CONTENT;
 
-  // The admin panel is the owner's own tooling — counting it would make the
-  // traffic numbers mostly self-inflicted. API and asset paths likewise.
+  // Only real public pages count. Made-up paths would otherwise fill the day's list
+  // and push real pages out of it.
   const path = parsed.data.path;
-  if (path.startsWith("/admin") || path.startsWith("/api") || path.startsWith("/_next")) {
-    return NO_CONTENT;
-  }
+  if (!sitemap().some((page) => new URL(page.url).pathname === path)) return NO_CONTENT;
 
   try {
     recordPageView({

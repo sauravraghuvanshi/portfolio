@@ -2,8 +2,10 @@ import Link from "next/link";
 import { getTalks } from "@/lib/content";
 import { Plus, PenSquare } from "lucide-react";
 import DeleteItemButton from "@/components/admin/DeleteItemButton";
+import { requireAdmin } from "@/lib/require-admin";
 
-export default function AdminTalksListPage() {
+export default async function AdminTalksListPage() {
+  await requireAdmin();
   const allTalks = getTalks(true);
 
   return (

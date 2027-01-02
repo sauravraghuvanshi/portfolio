@@ -1,12 +1,14 @@
 import { notFound } from "next/navigation";
 import { getADRGallery } from "@/lib/content";
 import ADREditor from "@/components/admin/ADREditor";
+import { requireAdmin } from "@/lib/require-admin";
 
 interface PageProps {
   params: Promise<{ id: string }>;
 }
 
 export default async function EditDecisionPage({ params }: PageProps) {
+  await requireAdmin();
   const { id } = await params;
   const gallery = getADRGallery(true);
   const entry = gallery?.entries.find((e) => e.id === id);

@@ -30,10 +30,12 @@ import { StatusDonut } from "@/components/admin/charts/StatusDonut";
 import { CategoryBarChart } from "@/components/admin/charts/CategoryBarChart";
 import { ActivityFeed } from "@/components/admin/dashboard/ActivityFeed";
 import { QuickActions } from "@/components/admin/dashboard/QuickActions";
+import { requireAdmin } from "@/lib/require-admin";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminDashboard() {
+export default async function AdminDashboard() {
+  await requireAdmin();
   const m = getAdminMetrics();
   const a = getAnalyticsMetrics();
 

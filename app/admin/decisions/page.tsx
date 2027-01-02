@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getADRGallery } from "@/lib/content";
 import { Plus, PenSquare } from "lucide-react";
 import DeleteItemButton from "@/components/admin/DeleteItemButton";
+import { requireAdmin } from "@/lib/require-admin";
 
 const STATUS_BADGE: Record<string, string> = {
   accepted: "bg-emerald-500/15 text-emerald-400",
@@ -10,7 +11,8 @@ const STATUS_BADGE: Record<string, string> = {
   superseded: "bg-slate-500/15 text-slate-400",
 };
 
-export default function AdminDecisionsPage() {
+export default async function AdminDecisionsPage() {
+  await requireAdmin();
   const gallery = getADRGallery(true);
   const entries = gallery?.entries ?? [];
 

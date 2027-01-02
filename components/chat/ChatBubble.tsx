@@ -6,6 +6,7 @@ import { DefaultChatTransport } from "ai";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { MessageCircle, X, Send, RotateCcw, Bot, Loader2 } from "lucide-react";
+import { MAX_QUESTION_LENGTH } from "@/lib/constants";
 import ChatMessage from "./ChatMessage";
 
 const STARTERS = [
@@ -29,7 +30,7 @@ export default function ChatBubble() {
     []
   );
 
-  const { messages, sendMessage, status, setMessages } = useChat({
+  const { messages, sendMessage, status, setMessages, error } = useChat({
     transport,
     experimental_throttle: 50,
   });
@@ -201,6 +202,11 @@ export default function ChatBubble() {
                       </div>
                     </motion.div>
                   )}
+                  {error && (
+                    <p role="alert" className="text-xs text-center text-slate-500 dark:text-slate-400">
+                      I can&apos;t answer right now. Please try again later.
+                    </p>
+                  )}
                   <div ref={messagesEndRef} />
                 </>
               )}
@@ -220,6 +226,7 @@ export default function ChatBubble() {
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                     placeholder="Ask about Saurav..."
+                    maxLength={MAX_QUESTION_LENGTH}
                     disabled={isLoading}
                     className="flex-1 px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent disabled:opacity-50"
                   />

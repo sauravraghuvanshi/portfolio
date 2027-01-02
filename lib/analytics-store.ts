@@ -9,8 +9,8 @@
  * Why a client beacon rather than a server-side hook: every public page sets
  * `export const revalidate = 60`, so server components do NOT run per visit —
  * they run per regeneration. A counter incremented in a server component would
- * undercount by orders of magnitude. `middleware.ts` is Edge runtime (no `fs`)
- * and only matches `/admin/*`, so it cannot count either. The only correct
+ * undercount by orders of magnitude. `proxy.ts` only matches `/admin/*`, so it
+ * cannot count either. The only correct
  * place is a Node-runtime route hit by a client beacon.
  *
  * Privacy: no cookie, no raw IP, no third party. Visitor identity is a salted
@@ -29,6 +29,7 @@ import "server-only";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+import { writeFileAtomic } from "./write-file";
 
 const isAzure = !!process.env.WEBSITE_SITE_NAME;
 
@@ -125,11 +126,7 @@ function flush(): void {
   try {
     prune(cache);
     fs.mkdirSync(path.dirname(analyticsFile), { recursive: true });
-    // Write-then-rename so a crash mid-write cannot leave a truncated file that
-    // would reset every counter to zero on next read.
-    const tmp = `${analyticsFile}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(cache), "utf8");
-    fs.renameSync(tmp, analyticsFile);
+    writeFileAtomic(analyticsFile, JSON.stringify(cache));
     pending = 0;
   } catch {
     // Volume hiccup — keep the buffer and retry on the next flush rather than
@@ -191,8 +188,8 @@ export function normalizeReferrer(referrer: string | undefined, host: string | n
 
 /** Bump a counter map, ignoring new keys once the per-day cap is reached. */
 function bump(map: Record<string, number>, key: string): void {
-  if (map[key] === undefined && Object.keys(map).length >= MAX_KEYS_PER_DAY) return;
-  map[key] = (map[key] ?? 0) + 1;
+  if (Object.hasOwn(map, key)) map[key] += 1;
+  else if (Object.keys(map).length < MAX_KEYS_PER_DAY) map[key] = 1;
 }
 
 /**

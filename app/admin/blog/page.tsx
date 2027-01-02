@@ -3,8 +3,10 @@ import { getAllBlogPosts } from "@/lib/content";
 import { formatDate } from "@/lib/utils";
 import { Plus, PenSquare, Eye, ExternalLink } from "lucide-react";
 import DeleteItemButton from "@/components/admin/DeleteItemButton";
+import { requireAdmin } from "@/lib/require-admin";
 
-export default function AdminBlogListPage() {
+export default async function AdminBlogListPage() {
+  await requireAdmin();
   const allPosts = getAllBlogPosts(true);
 
   return (

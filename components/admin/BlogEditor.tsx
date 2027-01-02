@@ -21,6 +21,8 @@ import DraftAssistant from "./ai-writer/DraftAssistant";
 import RewriteSelection from "./ai-writer/RewriteSelection";
 import MediaResizeBar from "./MediaResizeBar";
 import YouTubeEmbed from "../ui/YouTubeEmbed";
+import { defaultUrlTransform } from "react-markdown";
+import { isSafeElement } from "@/lib/safe-markup";
 
 const MDEditor = dynamic(() => import("@uiw/react-md-editor"), { ssr: false });
 
@@ -542,6 +544,8 @@ export default function BlogEditor({ mode, initialData }: BlogEditorProps) {
           commands={undefined}
           extraCommands={undefined}
           previewOptions={{
+            allowElement: isSafeElement,
+            urlTransform: defaultUrlTransform,
             components: {
               img: (({ src, alt, width: imgWidth, ...rest }: React.ImgHTMLAttributes<HTMLImageElement>) => {
                 const w = imgWidth as string | undefined;

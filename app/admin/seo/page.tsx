@@ -17,10 +17,12 @@ import { HealthScore } from "@/components/admin/ui/HealthScore";
 import { CategoryBarChart } from "@/components/admin/charts/CategoryBarChart";
 import { IssuesTable } from "@/components/admin/seo/IssuesTable";
 import { ScoreBars } from "@/components/admin/seo/ScoreBars";
+import { requireAdmin } from "@/lib/require-admin";
 
 export const dynamic = "force-dynamic";
 
-export default function AdminSeoPage() {
+export default async function AdminSeoPage() {
+  await requireAdmin();
   const m = getSeoMetrics();
 
   // One audited universe: every headline figure below derives from the SAME

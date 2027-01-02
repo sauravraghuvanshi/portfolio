@@ -5,6 +5,7 @@ import { getBlogPost, getAllBlogPosts } from "@/lib/content";
 import { compileMDX } from "next-mdx-remote/rsc";
 import remarkGfm from "remark-gfm";
 import { sharedMDXComponents } from "@/lib/mdx-components";
+import { remarkSafeTags } from "@/lib/safe-markup";
 import { ArrowLeft, ArrowRight, Calendar, Clock, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { BlogPostSchema, BreadcrumbListSchema } from "@/components/JsonLd";
@@ -68,7 +69,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
       source: post.content,
       options: {
         parseFrontmatter: false,
-        mdxOptions: { remarkPlugins: [remarkGfm] },
+        mdxOptions: { remarkPlugins: [remarkGfm, remarkSafeTags] },
       },
       components: sharedMDXComponents,
     }));

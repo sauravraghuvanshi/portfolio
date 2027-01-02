@@ -1,15 +1,9 @@
 import { streamFoundryAgent } from "@/lib/ai/foundry-agent";
 import { buildChatbotSystemPrompt } from "@/lib/ai/chatbot-prompt";
-import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
-import type { ChatMessage } from "@/types/foundry";
+import { ChatRequestSchema } from "@/lib/api-schemas";
+import { refuseSite, refuseVisitor } from "@/lib/rate-limit";
 
 export const maxDuration = 60;
-
-function getClientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return req.headers.get("x-real-ip") ?? "unknown";
-}
 
 /** Encode a UI message stream SSE line */
 function sse(data: unknown): Uint8Array {
@@ -17,39 +11,17 @@ function sse(data: unknown): Uint8Array {
 }
 
 export async function POST(req: Request) {
-  const ip = getClientIp(req);
+  const refused = refuseVisitor(req, "chatbot", { limit: 10, windowSeconds: 3600 });
+  if (refused) return refused;
 
-  // Rate limit: 10 messages per hour per IP
-  const rl = checkRateLimit(`chatbot:${ip}`, { limit: 10, windowSeconds: 3600 });
-  if (!rl.allowed) {
-    return rateLimitResponse(rl.resetInSeconds);
+  const parsed = ChatRequestSchema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) {
+    return Response.json({ error: parsed.error.issues[0].message }, { status: 400 });
   }
+  const { messages } = parsed.data;
 
-  let body: { messages?: ChatMessage[] };
-  try {
-    body = await req.json();
-  } catch {
-    return new Response(
-      JSON.stringify({ error: "Invalid request body" }),
-      { status: 400, headers: { "Content-Type": "application/json" } }
-    );
-  }
-
-  const messages = body.messages;
-  if (!Array.isArray(messages) || messages.length === 0) {
-    return new Response(
-      JSON.stringify({ error: "Messages array is required" }),
-      { status: 400, headers: { "Content-Type": "application/json" } }
-    );
-  }
-
-  // Cap conversation length to bound costs
-  if (messages.length > 10) {
-    return new Response(
-      JSON.stringify({ error: "Conversation limit reached. Please start a new chat." }),
-      { status: 400, headers: { "Content-Type": "application/json" } }
-    );
-  }
+  const full = refuseSite("chatbot", 200);
+  if (full) return full;
 
   const systemPrompt = buildChatbotSystemPrompt();
   const textId = `txt-${Date.now()}`;
@@ -61,7 +33,7 @@ export async function POST(req: Request) {
       controller.enqueue(sse({ type: "text-start", id: textId }));
 
       try {
-        for await (const event of streamFoundryAgent(systemPrompt, messages, "chatbot", true)) {
+        for await (const event of streamFoundryAgent(systemPrompt, messages, "chatbot", true, 2_000)) {
           if (event.type === "text-delta") {
             controller.enqueue(sse({ type: "text-delta", id: textId, delta: event.text }));
           }
