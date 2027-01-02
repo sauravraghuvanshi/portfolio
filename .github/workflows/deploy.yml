@@ -114,6 +114,18 @@ jobs:
         with:
           name: site
 
+      # Anyone can download the artifact, and Next.js writes its per-build keys into it. The live site gets its own.
+      - name: Replace the build's internal keys
+        run: |
+          files=".next/prerender-manifest.json .next/server/preview-props.json .next/server/server-reference-manifest.json .next/server/server-reference-manifest.js"
+          unzip -q site.zip $files
+          replace() { sed -i "s|$1|$2|g" $files; }
+          for key in $(jq -r '.[]' .next/server/preview-props.json); do
+            replace "$key" "$(openssl rand -hex $((${#key} / 2)))"
+          done
+          replace "$(jq -r .encryptionKey .next/server/server-reference-manifest.json)" "$(openssl rand -base64 32)"
+          zip -q site.zip $files
+
       - name: Sign in to Azure
         uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:

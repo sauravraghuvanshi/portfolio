@@ -148,7 +148,7 @@ for (const dir of CONTENT_DIRS) {
   }
 
   const liveMdxNames = new Set(
-    listing.filter((f) => f.name?.endsWith(".mdx")).map((f) => f.name)
+    listing.map((f) => f.name).filter((name) => /^[\w-]+\.mdx$/.test(name))
   );
 
   // Download new / update changed files (skip admin-deleted ones)
