@@ -12,6 +12,7 @@ export interface ContentTypeConfig {
   saveable: boolean; // false for social (clipboard-only)
   saveEndpoint?: string; // admin API route
   longForm?: boolean; // full articles: saved as a draft and opened in their own editor
+  aboutMyWork?: boolean; // the piece documents something the author did, so the writer gets his past work
 }
 
 export interface GroundingResult {

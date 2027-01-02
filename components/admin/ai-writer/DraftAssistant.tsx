@@ -155,11 +155,15 @@ export default function DraftAssistant({
             const { content: text, coverImage: cover } = latest.current;
             const at = text.indexOf(marker.raw);
             if (at < 0) return; // the author removed it in the meantime
-            setFinished((prev) => [...prev, { ...marker, url }]);
-            await apply(
-              { content: applyImage(text, marker, url), coverImage: marker.kind === "cover" ? url : cover },
-              at
-            );
+            try {
+              await apply(
+                { content: applyImage(text, marker, url), coverImage: marker.kind === "cover" ? url : cover },
+                at
+              );
+            } finally {
+              // Only now: the author may leave the page as soon as it says the images are ready.
+              setFinished((prev) => [...prev, { ...marker, url }]);
+            }
           },
         }))
       ),

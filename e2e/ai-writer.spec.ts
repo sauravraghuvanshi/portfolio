@@ -4,8 +4,11 @@
  */
 import { rmSync, writeFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
+import { CONTENT_TYPES } from "@/lib/ai/content-schemas";
 import { toPayload } from "@/lib/ai/draft-tool";
 import { applyImage, findImageMarkers } from "@/lib/ai/marker-processing";
+import { buildSystemPrompt } from "@/lib/ai/system-prompt";
+import { getAllCaseStudies, getProjects } from "@/lib/content";
 import type { AIWriterPayload } from "@/types/ai-writer";
 import { login } from "./admin";
 
@@ -61,6 +64,16 @@ test("a delivered draft becomes clean Markdown that publishes as MDX", async () 
   const { compileMDX } = await import("next-mdx-remote/rsc");
   const { default: remarkGfm } = await import("remark-gfm");
   await compileMDX({ source: finished, options: { mdxOptions: { remarkPlugins: [remarkGfm] } } });
+});
+
+test("only a piece about his own work is told what he has built", () => {
+  const work = [...getProjects(), ...getAllCaseStudies()].map((w) => w.title);
+  const mentioned = (type: "blog" | "social" | "case-study") =>
+    work.filter((title) => buildSystemPrompt(type, CONTENT_TYPES[type]).includes(title));
+
+  expect(mentioned("blog")).toEqual([]);
+  expect(mentioned("social")).toEqual([]);
+  expect(mentioned("case-study")).toEqual(work);
 });
 
 test("a short entry is plain text, because its page shows it as it is", () => {
@@ -175,6 +188,10 @@ test.describe("finished blog post", () => {
       await images.opened;
       await route.fulfill({ json: { url: `/images/headshot.jpg?${requested.length}` } });
     });
+    await page.route(`**/api/admin/blog/${slug}`, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000)); // a slow save
+      await route.continue();
+    });
 
     await writeBlogPost(page, slug);
 
@@ -199,8 +216,9 @@ test.describe("finished blog post", () => {
     await expect(body).not.toHaveValue(/COVER_IMAGE|GENERATE_IMAGE/);
     expect(requested).toEqual(["cover", "inline"]); // once each
 
+    // "Ready" means saved, without pressing Save.
     await page.goto(`/admin/blog/${slug}/edit`);
-    await expect(body).toHaveValue(/headshot\.jpg\?2/); // saved without pressing Save
+    await expect(body).toHaveValue(/headshot\.jpg\?2/);
     await expect(page.getByPlaceholder("/blog/images/...")).toHaveValue("/images/headshot.jpg?1");
   });
 

@@ -11,7 +11,7 @@ export const CONTENT_TYPES: Record<AIContentType, ContentTypeConfig> = {
       "What a founder or CTO should do differently after reading it",
     ],
     optionalQuestions: [
-      "A real example, number or story from your own work to build on",
+      "A project, talk, number or story of yours to use. It stays out unless you name it",
       "Length: short, medium or long",
     ],
     saveable: true,
@@ -43,6 +43,7 @@ export const CONTENT_TYPES: Record<AIContentType, ContentTypeConfig> = {
     ],
     saveable: true,
     saveEndpoint: "/api/admin/case-studies",
+    aboutMyWork: true,
     longForm: true,
   },
   project: {
@@ -64,6 +65,7 @@ export const CONTENT_TYPES: Record<AIContentType, ContentTypeConfig> = {
     ],
     saveable: true,
     saveEndpoint: "/api/admin/projects",
+    aboutMyWork: true,
   },
   talk: {
     key: "talk",
@@ -83,6 +85,7 @@ export const CONTENT_TYPES: Record<AIContentType, ContentTypeConfig> = {
     ],
     saveable: true,
     saveEndpoint: "/api/admin/talks",
+    aboutMyWork: true,
   },
   event: {
     key: "event",
@@ -103,6 +106,7 @@ export const CONTENT_TYPES: Record<AIContentType, ContentTypeConfig> = {
     ],
     saveable: true,
     saveEndpoint: "/api/admin/events",
+    aboutMyWork: true,
   },
   social: {
     key: "social",
@@ -143,6 +147,7 @@ export const CONTENT_TYPES: Record<AIContentType, ContentTypeConfig> = {
     ],
     saveable: true,
     saveEndpoint: "/api/admin/decisions",
+    aboutMyWork: true,
   },
   "tech-radar-entry": {
     key: "tech-radar-entry",
