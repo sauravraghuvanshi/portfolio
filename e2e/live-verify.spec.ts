@@ -303,7 +303,10 @@ test("decisions admin: draft is hidden from /decisions, publish reveals it", asy
 test("telemetry: Application Insights accepts a visit", async ({ page }) => {
   // Automated browsers aren't counted, so this one looks like a person's.
   await page.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
-  const report = page.waitForResponse(/applicationinsights\.azure\.com\/+v2\/track/, { timeout: 60_000 });
+  const report = page.waitForResponse(
+    (response) => new URL(response.url()).hostname.endsWith(".applicationinsights.azure.com"),
+    { timeout: 60_000 }
+  );
   await page.goto(`${BASE}/`);
   const { itemsAccepted, errors } = await (await report).json();
   expect(itemsAccepted).toBeGreaterThan(0);

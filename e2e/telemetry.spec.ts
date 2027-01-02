@@ -14,7 +14,7 @@ const test = base.extend<{ reported: Item[] }>({
   reported: async ({ page }, provide) => {
     const items: Item[] = [];
     await page.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
-    await page.route(/applicationinsights\.azure\.com|monitor\.azure\.com/, async (route) => {
+    await page.route((url) => url.hostname.endsWith(".azure.com"), async (route) => {
       for (const { data } of [route.request().postDataJSON()].flat()) {
         items.push({
           type: data.baseType,
