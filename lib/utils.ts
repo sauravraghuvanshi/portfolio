@@ -11,6 +11,8 @@ export function formatDate(dateString: string): string {
     year: "numeric",
     month: "long",
     day: "numeric",
+    // A date without a time is midnight UTC, which is still the day before in America.
+    timeZone: "UTC",
   });
 }
 

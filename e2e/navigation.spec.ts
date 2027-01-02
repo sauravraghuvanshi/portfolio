@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { formatDate } from "@/lib/utils";
 
 test.describe("Navigation", () => {
   test("homepage loads with correct title", async ({ page }) => {
@@ -55,4 +56,17 @@ test.describe("Navigation", () => {
     const footer = page.locator("footer");
     await expect(footer).toBeVisible();
   });
+});
+
+test("an article has the same date for visitors everywhere", () => {
+  const here = process.env.TZ;
+  try {
+    for (const zone of ["America/Los_Angeles", "UTC", "Asia/Kolkata"]) {
+      process.env.TZ = zone;
+      expect(formatDate("2026-09-20"), zone).toBe("September 20, 2026");
+    }
+  } finally {
+    if (here === undefined) delete process.env.TZ;
+    else process.env.TZ = here;
+  }
 });
