@@ -1083,5 +1083,41 @@
       "lat": 13.0827,
       "lng": 80.2707
     }
+  },
+  "founders-first-session": {
+    "title": "Founders First Session",
+    "year": 2026,
+    "format": "Speaker",
+    "topic": "Generative AI",
+    "tags": [
+      "AI",
+      "Unit Economics",
+      "Startups",
+      "Microsoft"
+    ],
+    "summary": "Spoke at Founders First Session, a half-day for startup founders, CTOs and tech leaders at Microsoft Research India in Bengaluru on 10 December 2026. My session, \"AI Unit Economics: Achieving Quality Without Burning Runway\", answered one of the questions I hear most from founders: how do we keep AI quality high when every user, every conversation and every agent step adds to the bill? The idea to take home was to stop counting tokens and start costing outcomes.",
+    "highlights": [
+      "Covered eight levers that cut AI spend without cutting quality, including model choice, request routing, caching and batching",
+      "Showed how to measure the cost of a successful outcome instead of the price of a token, with a live demo",
+      "Closed with three moves founders could make the following Monday morning",
+      "Shared the speaker lineup with Microsoft colleagues Gabe Hollombe, Anish Mahaldar, Shyam Sankaran and RamGanesh V J, with other sessions on building a data moat and on Microsoft's startup and ISV programs"
+    ],
+    "impact": [],
+    "coverImage": "https://sauravportfoliomedia.blob.core.windows.net/blog-images/events/founders-first-session/cover.jpg",
+    "coverImagePosition": "center",
+    "images": [
+      "https://sauravportfoliomedia.blob.core.windows.net/blog-images/events/founders-first-session/photo-1.jpg",
+      "https://sauravportfoliomedia.blob.core.windows.net/blog-images/events/founders-first-session/photo-2.jpg",
+      "https://sauravportfoliomedia.blob.core.windows.net/blog-images/events/founders-first-session/photo-3.jpg",
+      "https://sauravportfoliomedia.blob.core.windows.net/blog-images/events/founders-first-session/poster.jpg"
+    ],
+    "featured": true,
+    "status": "published",
+    "location": {
+      "city": "Bengaluru",
+      "country": "India",
+      "lat": 12.9716,
+      "lng": 77.5946
+    }
   }
 }
