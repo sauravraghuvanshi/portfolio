@@ -2,7 +2,7 @@
 
 # Saurav Raghuvanshi — Portfolio
 
-**A production portfolio platform for a cloud architect — with a built-in CMS, an AI assistant grounded in its own content, an Azure architecture advisor, and a live map of the infrastructure it runs on.**
+**A production portfolio platform for a solution engineer — with a built-in CMS, an AI assistant grounded in its own content, an Azure architecture advisor, and a live map of the infrastructure it runs on.**
 
 [**Visit the live site →**](https://saurav-portfolio.azurewebsites.net)
 
@@ -26,7 +26,7 @@ It's the personal site of **Saurav Raghuvanshi**, a Digital Solution Engineer at
 
 - **Nothing here is hardcoded.** Every project, talk, blog post, case study, certification, architecture decision and tech-radar entry is editable from a password-protected admin panel that writes to the server's persistent storage. Publishing doesn't require a commit or a redeploy.
 - **The chatbot actually knows things.** It answers questions about the owner's background using retrieval over that same content, so it stays accurate as the content changes.
-- **It explains its own infrastructure.** A dedicated page renders the real Azure services the site runs on, with tiers and monthly costs — because a cloud architect's portfolio should be able to account for itself.
+- **It explains its own infrastructure.** A dedicated page renders the real Azure services the site runs on, with tiers and monthly costs — because a solution engineer's portfolio should be able to account for itself.
 - **It gives away the reasoning.** A public ADR gallery documents the architectural decisions made while building it, trade-offs included.
 
 ### Who it's for

@@ -38,6 +38,8 @@ const page = await browser.newPage({
   colorScheme: "light",
 });
 
+const chatPanel = page.getByRole("dialog", { name: "Chat with Saurav's AI assistant" });
+
 for (const shot of SHOTS) {
   const url = `${BASE_URL}${shot.path}`;
   process.stdout.write(`→ ${url} … `);
@@ -72,9 +74,33 @@ for (const shot of SHOTS) {
           { timeout: 60_000 }
         )
         .catch(() => console.warn("(chat answer did not arrive in time)"));
-      // ChatMessage reveals text with a typewriter (~167 chars/s) — let it finish.
-      await page.waitForTimeout(6000);
+      // ChatMessage types the answer out — wait until it stops growing.
+      let length = 0;
+      for (let previous = -1; length !== previous; ) {
+        previous = length;
+        await page.waitForTimeout(1500);
+        length = (await chatPanel.innerText()).length;
+      }
     }
+  }
+
+  // The home headline swaps every 3s; shoot it at rest on this phrase, not mid-swap.
+  if (shot.path === "/") {
+    await page
+      .waitForFunction(
+        () => {
+          const el = document.querySelector("h1 .gradient-text");
+          return el?.textContent === "Build Scalable Cloud-Native Platforms" && getComputedStyle(el).opacity === "1";
+        },
+        undefined,
+        { timeout: 20_000 }
+      )
+      .catch(() => console.warn("(headline phrase not seen — has Hero.tsx changed?)"));
+  }
+
+  // The panel follows the newest text; show the question and the start of the answer.
+  if (shot.openChat) {
+    await chatPanel.locator(".overflow-y-auto").evaluate((el) => el.scrollTo({ top: 0, behavior: "instant" }));
   }
 
   await page.screenshot({ path: join(outDir, `${shot.name}.jpg`), type: "jpeg", quality: 82 });
