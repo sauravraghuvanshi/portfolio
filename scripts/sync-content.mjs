@@ -13,9 +13,8 @@
  *     content added in the repo reaches persistent storage without clobbering
  *     anything the admin has changed).
  *
- * NOTE: nothing invokes this script in production — the running app relies on
- * lib/content-sync-once.ts, which does the same reconciliation lazily on first
- * content read. Keep FIELD_MERGE here in sync with SPECS there.
+ * NOTE: the running app does the same reconciliation lazily on first content read
+ * (lib/content-sync-once.ts). Keep FIELD_MERGE here in sync with SPECS there.
  */
 
 import fs from "fs";
@@ -36,8 +35,7 @@ const ALWAYS_OVERWRITE = new Set(["profile.json"]);
  *   - entriesField: for object-wrapped files ({ edition, entries: [...] }),
  *     the property holding the record array. Omit for top-level arrays.
  *
- * Keep this in sync with SPECS in lib/content-sync-once.ts — that module is
- * what actually runs in production (nothing invokes this script there).
+ * Keep this in sync with SPECS in lib/content-sync-once.ts.
  */
 const FIELD_MERGE = {
   "certifications.json": {
@@ -190,10 +188,31 @@ function syncDir(srcDir, destDir, deletedSet, relativeBase = "") {
   }
 }
 
+/**
+ * Next.js keeps refreshed pages in .next/server/route-cache and prefers them over the ones a new release
+ * brings. A release doesn't empty that folder, so pages from another build would load scripts that are gone.
+ */
+function dropPagesOfOtherBuilds() {
+  const savedPages = path.join(process.cwd(), ".next", "server", "route-cache");
+  const marker = path.join(savedPages, "BUILD_ID");
+  const build = fs.readFileSync(path.join(process.cwd(), ".next", "BUILD_ID"), "utf-8");
+  if (fs.existsSync(marker) && fs.readFileSync(marker, "utf-8") === build) return;
+  fs.rmSync(savedPages, { recursive: true, force: true });
+  fs.mkdirSync(savedPages, { recursive: true });
+  fs.writeFileSync(marker, build);
+  console.log("[sync-content] Cleared pages saved by another build");
+}
+
 // Only run on Azure App Service
 if (!process.env.WEBSITE_SITE_NAME) {
   console.log("[sync-content] Not on Azure — skipping.");
   process.exit(0);
+}
+
+try {
+  dropPagesOfOtherBuilds();
+} catch (e) {
+  console.error(`[sync-content] Could not clear saved pages: ${e.message}`);
 }
 
 if (!fs.existsSync(BUNDLED_DIR)) {
