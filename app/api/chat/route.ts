@@ -1,13 +1,21 @@
 import { streamFoundryAgent } from "@/lib/ai/foundry-agent";
 import { buildChatbotSystemPrompt } from "@/lib/ai/chatbot-prompt";
+import { getKnownLinks, keepKnownLinks } from "@/lib/ai/known-links";
 import { ChatRequestSchema } from "@/lib/api-schemas";
 import { refuseSite, refuseVisitor } from "@/lib/rate-limit";
+import type { ChatMessage } from "@/types/foundry";
 
 export const maxDuration = 60;
 
 /** Encode a UI message stream SSE line */
 function sse(data: unknown): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(data)}\n\n`);
+}
+
+async function* answer(messages: ChatMessage[]) {
+  for await (const event of streamFoundryAgent(buildChatbotSystemPrompt(), messages, "chatbot", true, 2_000)) {
+    if (event.type === "text-delta") yield event.text;
+  }
 }
 
 export async function POST(req: Request) {
@@ -23,7 +31,6 @@ export async function POST(req: Request) {
   const full = refuseSite("chatbot", 200);
   if (full) return full;
 
-  const systemPrompt = buildChatbotSystemPrompt();
   const textId = `txt-${Date.now()}`;
 
   const stream = new ReadableStream({
@@ -33,10 +40,8 @@ export async function POST(req: Request) {
       controller.enqueue(sse({ type: "text-start", id: textId }));
 
       try {
-        for await (const event of streamFoundryAgent(systemPrompt, messages, "chatbot", true, 2_000)) {
-          if (event.type === "text-delta") {
-            controller.enqueue(sse({ type: "text-delta", id: textId, delta: event.text }));
-          }
+        for await (const delta of keepKnownLinks(answer(messages), getKnownLinks())) {
+          controller.enqueue(sse({ type: "text-delta", id: textId, delta }));
         }
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);

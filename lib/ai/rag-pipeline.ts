@@ -15,6 +15,7 @@ import {
   getAllCaseStudies,
 } from "@/lib/content";
 import { azureAuth } from "@/lib/azure-credential";
+import { SITE_URL } from "@/lib/constants";
 import { getFoundryHeaders } from "./foundry-agent";
 
 const API_VERSION = "2025-05-15-preview";
@@ -148,6 +149,9 @@ async function switchAgent(endpoint: string, vectorStoreId: string): Promise<voi
 
 // ─── Content extraction ───────────────────────────────────────────
 
+/** The admin panel saves "#" when there is no link. */
+const publicLink = (url?: string) => (url && url !== "#" ? url : "not public");
+
 function extractProfile(): RagDocument {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p = getProfile() as any;
@@ -164,6 +168,15 @@ function extractProfile(): RagDocument {
     p.summary || "",
     ``,
     p.aboutLong || "",
+    ``,
+    `## How to contact Saurav`,
+    `- Book a call: ${p.social.calendly}`,
+    `- LinkedIn: ${p.social.linkedin}`,
+    `- Email: ${p.email}`,
+    `- GitHub: ${p.social.github}`,
+    `- X (Twitter): ${p.social.twitter}`,
+    `- Résumé: ${SITE_URL}/resume`,
+    p.availability || "",
     ``,
     `## Mission`,
     p.missionStatement || "",
@@ -237,11 +250,20 @@ function extractProjectsDocs(): RagDocument {
     `Content-Type: projects`,
     `Portfolio-URL: https://saurav-portfolio.azurewebsites.net/projects`,
     ``,
+    `## Links to every project: page, GitHub code and live demo`,
+    ...projects.map(
+      (p) => `- ${p.title}: page ${SITE_URL}/projects/${p.id} | code ${publicLink(p.githubUrl)} | live demo ${publicLink(p.liveUrl)}`
+    ),
+    ``,
   ];
 
   for (const p of projects) {
     lines.push(
       `## ${p.title}`,
+      `Page: ${SITE_URL}/projects/${p.id}`,
+      `GitHub code: ${publicLink(p.githubUrl)}`,
+      `Live demo: ${publicLink(p.liveUrl)}`,
+      ``,
       p.description,
       ``,
       `Category: ${p.category} | Year: ${p.year} | Featured: ${p.featured}`,
@@ -273,6 +295,7 @@ function extractEventsDocs(): RagDocument {
       : "Virtual";
     lines.push(
       `## ${e.title} (${e.year})`,
+      `Page: ${SITE_URL}/events/${e.slug}`,
       `Format: ${e.format} | Topic: ${e.topic} | Location: ${loc}`,
       `Tags: ${(e.tags || []).join(", ")}`,
       ``,
@@ -323,11 +346,13 @@ function extractCertificationsDocs(): RagDocument {
     `# Saurav Raghuvanshi — Certifications`,
     `Content-Type: certifications`,
     `Total Certifications: ${certs.length}`,
+    `Portfolio-URL: ${SITE_URL}/#certifications`,
     ``,
   ];
 
   for (const c of certs) {
-    lines.push(`- **${c.name}** (${c.code}) — ${c.issuer}, ${c.year}`);
+    const proof = c.verifyUrl === "#" ? "no public link" : `${c.verifyUrl} (credential ID ${c.credentialId})`;
+    lines.push(`- **${c.name}** (${c.code}) — ${c.issuer}, ${c.year}. Verify: ${proof}`);
   }
 
   return { name: "certifications.md", content: lines.join("\n") };
@@ -376,6 +401,19 @@ function extractCaseStudiesDocs(): RagDocument[] {
   });
 }
 
+/** Everything the chatbot can look up. */
+export function getPortfolioDocuments(): RagDocument[] {
+  return [
+    extractProfile(),
+    extractProjectsDocs(),
+    extractEventsDocs(),
+    extractTalksDocs(),
+    extractCertificationsDocs(),
+    ...extractBlogPostsDocs(),
+    ...extractCaseStudiesDocs(),
+  ];
+}
+
 // ─── Main pipeline ────────────────────────────────────────────────
 
 export async function runRagPipeline(): Promise<PipelineResult> {
@@ -389,15 +427,7 @@ export async function runRagPipeline(): Promise<PipelineResult> {
 
   // Step 1: Extract content
   log("[reindex] Extracting portfolio content...");
-  const docs: RagDocument[] = [
-    extractProfile(),
-    extractProjectsDocs(),
-    extractEventsDocs(),
-    extractTalksDocs(),
-    extractCertificationsDocs(),
-    ...extractBlogPostsDocs(),
-    ...extractCaseStudiesDocs(),
-  ];
+  const docs = getPortfolioDocuments();
   log(`[reindex] Generated ${docs.length} documents`);
 
   // Step 2: Snapshot old resources for cleanup AFTER agent is updated

@@ -10,10 +10,10 @@ import { MAX_QUESTION_LENGTH } from "@/lib/constants";
 import ChatMessage from "./ChatMessage";
 
 const STARTERS = [
-  "What's Saurav's experience?",
-  "Tell me about his cloud projects",
-  "What certifications does he have?",
-  "What's his role at Microsoft?",
+  "Can he help us cut our AI bill?",
+  "What has he built with AI agents?",
+  "Which projects have public code?",
+  "How do I book a call with him?",
 ];
 
 const MAX_USER_MESSAGES = 5;
