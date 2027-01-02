@@ -1,0 +1,21 @@
+version: 2
+updates:
+  # Security fixes only, in one pull request. Routine version updates are off (limit 0).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # Workflows pin actions to exact commits, and this is what keeps those current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

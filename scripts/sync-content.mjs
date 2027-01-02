@@ -8,7 +8,6 @@
  *   - MDX files (blog/, case-studies/): copy only if file doesn't exist
  *   - JSON files: copy only if file doesn't exist (admin is source of truth)
  *   - profile.json: ALWAYS overwrite (code-managed, no admin API)
- *   - portfolio-rag.json: ALWAYS overwrite (generated)
  *   - FIELD_MERGE files: preserve admin edits, append bundle-only records, and
  *     backfill missing/placeholder fields from the bundle (so code-driven
  *     content added in the repo reaches persistent storage without clobbering
@@ -26,7 +25,7 @@ const PERSISTENT_DIR = "/home/data/content";
 const BUNDLED_DIR = path.join(process.cwd(), "content");
 
 /** Files that are code-managed — always overwrite from bundle. */
-const ALWAYS_OVERWRITE = new Set(["profile.json", "portfolio-rag.json"]);
+const ALWAYS_OVERWRITE = new Set(["profile.json"]);
 
 /**
  * JSON files that should be FIELD-MERGED instead of copy-if-missing.
@@ -52,6 +51,13 @@ const FIELD_MERGE = {
   "decisions.json": { key: "id", entriesField: "entries" },
 };
 
+/** Write next to the file, then swap it in, so a full disk or a crash leaves the old version instead of half a file. */
+function replaceFile(dest, text) {
+  const temporary = `${dest}.tmp`;
+  fs.writeFileSync(temporary, text, "utf-8");
+  fs.renameSync(temporary, dest);
+}
+
 function copyFileIfMissing(src, dest) {
   if (!fs.existsSync(dest)) {
     fs.copyFileSync(src, dest);
@@ -62,7 +68,7 @@ function copyFileIfMissing(src, dest) {
 }
 
 function copyFileAlways(src, dest) {
-  fs.copyFileSync(src, dest);
+  replaceFile(dest, fs.readFileSync(src, "utf-8"));
   console.log(`[sync-content] OVERWRITE ${path.relative(PERSISTENT_DIR, dest)}`);
 }
 
@@ -140,7 +146,7 @@ function fieldMergeArrayJson(srcPath, destPath, config) {
   }
 
   if (changes > 0) {
-    fs.writeFileSync(destPath, JSON.stringify(persistent, null, 2) + "\n", "utf-8");
+    replaceFile(destPath, JSON.stringify(persistent, null, 2) + "\n");
     console.log(`[sync-content] FIELD-MERGE ${filename}: ${changes} change(s) written`);
   } else {
     console.log(`[sync-content] FIELD-MERGE ${filename}: no changes`);
@@ -200,5 +206,10 @@ const deletedSet = readDeletedManifest();
 if (deletedSet.size > 0) {
   console.log(`[sync-content] ${deletedSet.size} admin-deleted file(s) will be skipped.`);
 }
-syncDir(BUNDLED_DIR, PERSISTENT_DIR, deletedSet);
-console.log("[sync-content] Done.");
+try {
+  syncDir(BUNDLED_DIR, PERSISTENT_DIR, deletedSet);
+  console.log("[sync-content] Done.");
+} catch (e) {
+  // The server starts after this script, so a full disk must not keep the whole site offline.
+  console.error(`[sync-content] Stopped early: ${e.message}`);
+}

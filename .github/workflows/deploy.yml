@@ -3,57 +3,85 @@ name: Build and Deploy to Azure
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
+env:
+  APP_NAME: saurav-portfolio
+  STORAGE_URL: https://sauravportfoliomedia.blob.core.windows.net/blog-images
+
+# Each job gets only what it needs. The build runs code from npm packages, so it has no way into Azure.
+permissions:
+  contents: read
+
 jobs:
-  build-and-deploy:
+  # Articles written in the admin panel exist only on the server. Published ones are prerendered with the rest.
+  content:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-
+    permissions:
+      id-token: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v4
+      - name: Sign in to Azure
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
-          node-version: '20'
-          cache: 'npm'
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Fetch admin-created content from live server
-        env:
-          DEPLOY_USER: ${{ secrets.AZURE_DEPLOY_USER }}
-          DEPLOY_PASS: ${{ secrets.AZURE_DEPLOY_PASSWORD }}
+      - name: Fetch published articles from the live server
         run: |
-          # Fetch MDX files created via admin panel from persistent Azure storage.
-          # Correct Kudu VFS path: /api/vfs/data/ maps to /home/data/ (persistent).
-          # NOTE: /api/vfs/site/wwwroot/ is WRONG — that's the deploy dir, not persistent.
-          KUDU_BASE="https://saurav-portfolio.scm.azurewebsites.net/api/vfs/data/content"
-          for CONTENT_DIR in blog case-studies; do
-            echo "Checking live ${CONTENT_DIR}..."
-            LISTING=$(curl -sf --max-time 30 \
-              -u "${DEPLOY_USER}:${DEPLOY_PASS}" \
-              "${KUDU_BASE}/${CONTENT_DIR}/" 2>/dev/null || echo "[]")
-            echo "$LISTING" | jq -r '.[].name // empty' 2>/dev/null | \
-            while IFS= read -r FNAME; do
-              [ -z "$FNAME" ] && continue
-              LOCAL_PATH="content/${CONTENT_DIR}/${FNAME}"
-              if [ ! -f "$LOCAL_PATH" ]; then
-                echo "  Downloading admin-created: ${CONTENT_DIR}/${FNAME}"
-                mkdir -p "content/${CONTENT_DIR}"
-                curl -sf --max-time 30 -u "${DEPLOY_USER}:${DEPLOY_PASS}" \
-                  "${KUDU_BASE}/${CONTENT_DIR}/${FNAME}" -o "${LOCAL_PATH}" \
-                  && echo "  ✓ ${FNAME}" || echo "  ✗ Failed to download ${FNAME}"
-              fi
+          token=$(az account get-access-token --resource https://management.azure.com --query accessToken -o tsv)
+          echo "::add-mask::$token"
+          # /api/vfs/data/ is /home/data/, the persistent disk. /api/vfs/site/wwwroot/ is the deployed bundle.
+          base="https://$APP_NAME.scm.azurewebsites.net/api/vfs/data/content"
+          fetch() { curl -sf --max-time 30 -H "Authorization: Bearer $token" "$@"; }
+
+          for folder in blog case-studies; do
+            mkdir -p "content/$folder"
+            fetch "$base/$folder/" | jq -r '.[].name | select(test("^[A-Za-z0-9_-]+\\.mdx$"))' | while IFS= read -r name; do
+              fetch "$base/$folder/$name" -o "content/$folder/$name"
+              # Drafts stay on the server: these logs and artifacts are public.
+              if grep -qE "^status: *['\"]?draft" "content/$folder/$name"; then rm "content/$folder/$name"; fi
             done
           done
-          echo "Admin content fetch complete."
+          echo "Published articles: $(find content -name '*.mdx' | wc -l)"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: content
+          path: content
+          retention-days: 1
+
+  build:
+    needs: content
+    # Also for pull requests, where there is no content job, and when the live server could not be read.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: content
+          path: live
+
+      - name: Add articles that are not in the repo
+        run: if [ -d live/content ]; then cp -rn live/content/. content/; fi; rm -rf live
 
       - name: Build
         env:
-          NEXT_PUBLIC_AZURE_STORAGE_URL: https://sauravportfoliomedia.blob.core.windows.net/blog-images
+          NEXT_PUBLIC_AZURE_STORAGE_URL: ${{ env.STORAGE_URL }}
           # Build provenance for /admin/infra. These GitHub context values exist
           # ONLY here in the runner — the App Service container never sees GITHUB_SHA
           # at runtime — so inlining them as NEXT_PUBLIC_* at build time is the only
@@ -64,28 +92,47 @@ jobs:
         run: npm run build
 
       - name: Create deployment zip
-        run: |
-          cd .next/standalone
-          zip -rq $GITHUB_WORKSPACE/standalone-deploy.zip .
+        if: github.event_name != 'pull_request'
+        run: cd .next/standalone && zip -rq "$GITHUB_WORKSPACE/site.zip" .
 
-      - name: Deploy to Azure via Kudu zip-deploy
-        env:
-          DEPLOY_USER: ${{ secrets.AZURE_DEPLOY_USER }}
-          DEPLOY_PASS: ${{ secrets.AZURE_DEPLOY_PASSWORD }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: site
+          path: site.zip
+          compression-level: 0
+          retention-days: 1
+
+  deploy:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: site
+
+      - name: Sign in to Azure
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy the zip
         run: |
-          HTTP_STATUS=$(curl -X POST \
-            --max-time 300 \
-            -u "${DEPLOY_USER}:${DEPLOY_PASS}" \
+          token=$(az account get-access-token --resource https://management.azure.com --query accessToken -o tsv)
+          echo "::add-mask::$token"
+          status=$(curl -s -X POST --max-time 300 \
+            -H "Authorization: Bearer $token" \
             -H "Content-Type: application/zip" \
-            --data-binary @"$GITHUB_WORKSPACE/standalone-deploy.zip" \
-            "https://saurav-portfolio.scm.azurewebsites.net/api/zipdeploy?isAsync=false" \
-            -w "%{http_code}" \
-            -o /tmp/deploy-response.txt \
-            -s)
-          echo "HTTP status: $HTTP_STATUS"
-          echo "Response body:"
-          cat /tmp/deploy-response.txt
-          if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
-            echo "Deployment failed with HTTP $HTTP_STATUS"
+            --data-binary @site.zip \
+            -o response.txt -w "%{http_code}" \
+            "https://$APP_NAME.scm.azurewebsites.net/api/zipdeploy?isAsync=false")
+          echo "HTTP status: $status"
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            cat response.txt
             exit 1
           fi

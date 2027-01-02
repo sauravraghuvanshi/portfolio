@@ -13,7 +13,7 @@
  * Runs automatically via `predev` before `npm run dev`.
  * Also available as `npm run pull:live` on demand.
  *
- * - Skips silently if credentials are absent (never blocks dev startup).
+ * - Skips if you are not signed in to Azure (never blocks dev startup).
  * - MDX: live wins (admin is the source of truth for prose).
  * - JSON: ADDITIVE MERGE ONLY — new records are appended, existing local records
  *   are never overwritten or deleted. See MERGE_SPEC for why.
@@ -21,19 +21,14 @@
  *   unpublished post would become public on GitHub. Edit drafts in the live admin.
  * - Exits 0 on all errors (warnings only, never a hard failure).
  *
- * Credentials — add to .env.local (one-time setup):
- *   KUDU_USER=$saurav-portfolio
- *   KUDU_PASS=<password>
- *
- * Get password once:
- *   az webapp deployment list-publishing-profiles \
- *     --name saurav-portfolio --resource-group rg-saurav-portfolio \
- *     --query "[?publishMethod=='ZipDeploy']|[0].userPWD" --output tsv
+ * Access comes from your own Azure sign-in (`az login`); there is no password to store. With several
+ * accounts signed in, set AZURE_SUBSCRIPTION_ID in .env.local to the one that owns the site.
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { AzureCliCredential } from "@azure/identity";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
@@ -49,12 +44,14 @@ if (fs.existsSync(envLocalPath)) {
   }
 }
 
-const KUDU_USER = process.env.KUDU_USER || process.env.AZURE_DEPLOY_USER;
-const KUDU_PASS = process.env.KUDU_PASS || process.env.AZURE_DEPLOY_PASSWORD;
+const subscription = process.env.AZURE_SUBSCRIPTION_ID;
+const token = await new AzureCliCredential(subscription ? { subscription } : undefined)
+  .getToken("https://management.azure.com/.default")
+  .catch(() => null);
 
-// Silently skip if credentials not configured — never block dev startup
-if (!KUDU_USER || !KUDU_PASS) {
-  console.log("[pull-live] No Kudu credentials — skipping. Add KUDU_USER + KUDU_PASS to .env.local to auto-sync admin content.");
+// Never block dev startup
+if (!token) {
+  console.log("[pull-live] Not signed in to Azure — skipping. Run `az login` to auto-sync admin content.");
   process.exit(0);
 }
 
@@ -77,8 +74,8 @@ const CONTENT_DIRS = ["blog", "case-studies"];
  * regressing the second.
  *
  * Deliberately excluded:
- *   - profile.json / portfolio-rag.json — code-managed & generated; the bundle
- *     always overwrites these on Azure (see sync-content.mjs ALWAYS_OVERWRITE).
+ *   - profile.json — code-managed; the bundle always overwrites it on Azure
+ *     (see sync-content.mjs ALWAYS_OVERWRITE).
  *   - subscribers.json — newsletter PII, must never land in the repo.
  *   - cloud-icons.json, newsletters/, playground-templates/ — live-only runtime
  *     data, not tracked in the repo's content model.
@@ -100,9 +97,8 @@ const isDraftMdx = (mdx) =>
   /^status:\s*['"]?draft\b/m.test(mdx.match(/^---\r?\n([\s\S]*?)\r?\n---/)?.[1] ?? "");
 
 async function get(url) {
-  const auth = Buffer.from(`${KUDU_USER}:${KUDU_PASS}`).toString("base64");
   const res = await fetch(url, {
-    headers: { Authorization: `Basic ${auth}` },
+    headers: { Authorization: `Bearer ${token.token}` },
     signal: AbortSignal.timeout(20_000),
   });
   if (res.status === 404) return null;
@@ -166,7 +162,7 @@ for (const dir of CONTENT_DIRS) {
       const liveContent = await res.text();
       const localContent = fs.existsSync(localPath) ? fs.readFileSync(localPath, "utf-8") : null;
       if (localContent === liveContent) continue; // already in sync
-      if (localContent === null && isDraftMdx(liveContent)) continue;
+      if (isDraftMdx(liveContent)) continue;
       fs.mkdirSync(path.dirname(localPath), { recursive: true });
       fs.writeFileSync(localPath, liveContent, "utf-8");
       const action = localContent ? "↺ updated" : "↓ new";
@@ -218,7 +214,7 @@ for (const [name, spec] of Object.entries(MERGE_SPEC)) {
       continue;
     }
     for (const [k, v] of Object.entries(live)) {
-      if (Object.hasOwn(local, k)) continue;
+      if (Object.hasOwn(local, k) || v?.status === "draft") continue;
       local[k] = v;
       added.push(k);
     }
