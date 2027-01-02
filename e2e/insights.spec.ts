@@ -252,7 +252,7 @@ test("the SEO page checks every page by itself and shows how one looks when shar
   await page.goto("/admin/seo");
   await expect(page.getByTestId("verdict")).toHaveText(/^\d+ of \d+ pages have nothing important to fix/, { timeout: 240_000 });
 
-  await page.getByLabel("Page").selectOption("/blog/streamlining-api-management-with-workspaces");
+  await page.getByRole("combobox").selectOption("/blog/streamlining-api-management-with-workspaces");
   await expect(page.getByTestId("google-preview")).toContainText("Streamlining API Management with Workspaces");
   const picture = page.getByTestId("post-preview").locator("img");
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);

@@ -51,7 +51,7 @@ export default async function AdminSeoPage() {
         note={
           latest
             ? `Every page was opened the way a search engine does it, ${ago(latest.at)}, in ${latest.seconds} seconds.`
-            : "The first check starts by itself and takes about 20 seconds."
+            : "The first check starts by itself and takes about a minute."
         }
         actions={
           <ActionButton
@@ -211,7 +211,9 @@ function Crawlers() {
   return (
     <Panel
       title={
-        google
+        google && google.pages === 0
+          ? "Google came by, but hasn't opened a page yet"
+          : google
           ? `Google opened ${google.pages} of your ${pages.length} pages in the last ${days} days`
           : seen.length
             ? `${seen[0].name} comes the most, Google hasn't come yet`

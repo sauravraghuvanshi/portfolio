@@ -11,7 +11,7 @@ let running = false;
 export async function POST() {
   const session = await auth();
   if (!session?.user) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  if (running) return Response.json({ error: "A check is already running. It takes about 20 seconds." }, { status: 409 });
+  if (running) return Response.json({ error: "A check is already running. It takes about a minute." }, { status: 409 });
 
   running = true;
   try {

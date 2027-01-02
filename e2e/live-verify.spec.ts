@@ -312,3 +312,12 @@ test("telemetry: Application Insights accepts a visit", async ({ page }) => {
   expect(itemsAccepted).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+test("insights: every part of the site works, and Azure says what it costs", async ({ page }) => {
+  test.setTimeout(180_000);
+  await login(page, BASE);
+  await page.goto(`${BASE}/admin/infra`);
+  await expect(page.getByTestId("verdict")).toHaveText(/^All \d+ parts work/, { timeout: 90_000 });
+  await expect(page.getByRole("heading", { name: /^This month will cost about/ })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: /^One chatbot request costs about/ })).toBeVisible({ timeout: 60_000 });
+});
