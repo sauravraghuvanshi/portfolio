@@ -19,6 +19,7 @@ export const metadata: Metadata = {
   title: `Saurav Raghuvanshi — ${JOB_TITLE} @ Microsoft`,
   description:
     `${JOB_TITLE} at Microsoft helping high-growth startups and unicorns build AI-powered, cloud-native platforms at scale. Azure · Generative AI · Agentic AI.`,
+  alternates: { canonical: "/" },
 };
 
 interface ExperienceEntry {

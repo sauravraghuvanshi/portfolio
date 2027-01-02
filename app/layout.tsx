@@ -72,9 +72,7 @@ export const metadata: Metadata = {
       "max-snippet": -1,
     },
   },
-  alternates: {
-    canonical: "/",
-  },
+  // No canonical here: a page without its own would inherit it and claim to be a copy of the home page.
 };
 
 export const viewport: Viewport = {

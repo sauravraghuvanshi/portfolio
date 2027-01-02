@@ -37,6 +37,19 @@ test.describe("Navigation", () => {
     await expect(page.getByPlaceholder(/search/i)).toBeVisible();
   });
 
+  test("every page in the sitemap declares its own address", async ({ request }) => {
+    const sitemap = await (await request.get("/sitemap.xml")).text();
+    const urls = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map((m) => m[1]);
+    expect(urls.length).toBeGreaterThan(0);
+
+    const wrong: string[] = [];
+    for (const url of urls) {
+      const html = await (await request.get(new URL(url).pathname)).text();
+      if (!html.includes(`<link rel="canonical" href="${url}"/>`)) wrong.push(url);
+    }
+    expect(wrong).toEqual([]);
+  });
+
   test("footer is visible on homepage", async ({ page }) => {
     await page.goto("/");
     const footer = page.locator("footer");

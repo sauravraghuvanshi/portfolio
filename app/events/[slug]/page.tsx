@@ -23,8 +23,9 @@ export async function generateMetadata({ params }: EventPageProps): Promise<Meta
   const event = getEvent(slug);
   if (!event) return { title: "Event Not Found" };
   return {
-    title: `${event.title} — Saurav Raghuvanshi`,
+    title: event.title,
     description: event.summary || `${event.title} — ${event.format} event on ${event.topic}`,
+    alternates: { canonical: `/events/${slug}` },
     openGraph: {
       title: event.title,
       description: event.summary,

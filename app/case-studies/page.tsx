@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   title: "Case Studies",
   description:
     "In-depth cloud architecture case studies: Azure landing zones, AI platforms, Zero Trust security, app modernization, and FinOps transformations with measurable outcomes.",
+  alternates: { canonical: "/case-studies" },
 };
 
 export default function CaseStudiesPage() {
