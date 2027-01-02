@@ -2,7 +2,7 @@ import { ContainerClient } from "@azure/storage-blob";
 import { getAzureCredential } from "./azure-credential";
 
 /** The public container for pictures, for example https://account.blob.core.windows.net/blog-images */
-const CONTAINER_URL =
+export const CONTAINER_URL =
   process.env.NEXT_PUBLIC_AZURE_STORAGE_URL || "https://sauravportfoliomedia.blob.core.windows.net/blog-images";
 
 let containerClient: ContainerClient | undefined;

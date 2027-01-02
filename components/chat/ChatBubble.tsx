@@ -108,6 +108,7 @@ export default function ChatBubble() {
           <motion.div
             className="fixed bottom-6 right-6 z-50 w-[calc(100vw-2rem)] h-[calc(100vh-6rem)] sm:w-[400px] sm:h-[560px] flex flex-col rounded-2xl bg-white/80 dark:bg-slate-900/90 backdrop-blur-xl border border-slate-200 dark:border-slate-700/50 shadow-glow overflow-hidden"
             role="dialog"
+            data-chat
             aria-label="Chat with Saurav's AI assistant"
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}

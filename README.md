@@ -103,7 +103,11 @@ A NextAuth-protected CMS at `/admin` with full create / edit / publish-or-draft 
 
 Because the admin writes to the App Service's persistent volume rather than the repo, **content changes go live immediately** — no build, no deploy. A CI step and the `npm run pull:live` script sync that content back into the repository so the two never drift.
 
-The dashboard reports every content type from a single source of truth — totals, drafts, featured items, a publishing timeline and recent activity — alongside an SEO audit, an infrastructure health view, and **built-in traffic analytics**: a first-party page-view counter with a 30-day trend, top pages and top referrers. No third-party script, no cookie, no raw IP stored — visitors are counted with a daily-rotating salted hash, so the numbers survive ad-blockers and need no consent banner. **Application Insights** adds what a counter can't see: visitor locations, load times and browser errors, also without cookies.
+The dashboard reports every content type from a single source of truth — totals, drafts, featured items, a publishing timeline and recent activity — alongside three insight pages. They open with the answer, name the source of every number, and say so when something wasn't measured:
+
+- **Analytics** — visits, where they came from (search, AI assistants, social), what people read, and what it led to: a booking, an email, LinkedIn, the résumé, a demo or the code. No third-party script, no cookie, no raw IP stored — visitors are counted with a daily-rotating salted hash, so the numbers survive ad-blockers and need no consent banner. **Application Insights** adds locations, load times and browser errors, also without cookies.
+- **SEO** — opens every page of the live site the way a search engine does and lists what to fix first. Shows how each page looks in Google and in a shared link, which search engines and AI crawlers came by, and Google's speed marks from real visits.
+- **Infrastructure** — tries every part of the site for real and shows what it costs, down to the price of one chatbot request, with an estimate for what Azure hasn't charged yet. Plus server load, releases, sign-ins, and the day each AI model is switched off.
 
 ### 🧩 Everywhere else
 
@@ -161,6 +165,7 @@ Open <http://localhost:3000>.
 | `AZURE_FOUNDRY_PROJECT_ENDPOINT` / `AZURE_FOUNDRY_AGENT_NAME` | Chatbot, advisor, admin tools | Foundry project + agent |
 | `AI_WRITER_MODEL` | Optional | Model deployment for the admin tools. Defaults to `gpt-6.3-astra` |
 | `AZURE_SUBSCRIPTION_ID` | Optional, local only | Picks the right Azure CLI account when several are signed in |
+| `WEBSITE_RESOURCE_GROUP` | Optional, local only | Lets the admin insight pages measure your Azure resources. App Service sets it itself |
 | `AZURE_OPENAI_IMAGE_ENDPOINT` / `AZURE_OPENAI_IMAGE_DEPLOYMENT` | Illustrations | Separate account — `gpt-image-2` is region-limited |
 | `NEXT_PUBLIC_AZURE_STORAGE_URL` | Uploading and showing images | Public container URL (inlined at build time) |
 | `NEXT_PUBLIC_APPINSIGHTS_CONNECTION_STRING` | Telemetry | Optional. Leave it empty locally, or your own visits count (inlined at build time) |
@@ -251,6 +256,7 @@ Give that identity these roles, and give them to yourself if you want the same f
 | Cognitive Services User, Azure AI Developer | Your AI Foundry resource |
 | Cognitive Services OpenAI User | Your image generation resource |
 | Storage Blob Data Contributor | The `blog-images` container |
+| Monitoring Reader, Cost Management Reader | Your resource group. Optional, for load, cost and visits on the admin insight pages |
 
 ### 3. Point the pipeline at your resources
 
@@ -294,7 +300,7 @@ GitHub Actions installs dependencies, builds the standalone bundle, zips it and 
 
 ### 6. Make it yours
 
-Replace the files in `content/` — `profile.json`, `projects.json`, `talks.json`, `certifications.json`, `tech-radar.json`, `decisions.json`, and the MDX under `content/blog/` and `content/case-studies/` — swap the images in `public/`, then sign in at `/admin` to manage everything from the browser.
+Replace the files in `content/` — `profile.json`, `projects.json`, `talks.json`, `certifications.json`, `tech-radar.json`, `decisions.json`, and the MDX under `content/blog/` and `content/case-studies/` — swap the images in `public/`, put your address and repository in `lib/constants.ts`, then sign in at `/admin` to manage everything from the browser.
 
 ---
 

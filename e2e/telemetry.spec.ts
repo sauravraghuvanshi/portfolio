@@ -18,7 +18,7 @@ const test = base.extend<{ reported: Item[] }>({
       for (const { data } of [route.request().postDataJSON()].flat()) {
         items.push({
           type: data.baseType,
-          name: data.baseData.name,
+          name: data.baseData.name ?? data.baseData.metrics?.[0].name,
           uri: data.baseData.url,
           cameFrom: data.baseData.properties?.refUri,
           message: data.baseData.exceptions?.[0]?.message,
@@ -53,6 +53,23 @@ test("each page is reported once, and nothing stays on the visitor's device", as
   expect((await context.cookies()).map((cookie) => cookie.name).filter((name) => /^ai_/i.test(name))).toEqual([]);
   const stored = await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]);
   expect(stored.filter((key) => /^ai_/i.test(key))).toEqual([]);
+});
+
+test("Google's speed marks are reported when the visitor leaves", async ({ page, reported }) => {
+  await page.goto("/talks");
+  await started(reported);
+  // Browsers settle these values at the first click, or when the page goes to the background.
+  await page.mouse.click(5, 300);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await send(page);
+  const marks = () => reported.filter((item) => item.type === "MetricData").map((item) => item.name);
+  await expect.poll(marks).toEqual(expect.arrayContaining(["LCP", "CLS"]));
+  // Others are measured as well, but Google doesn't rank by them.
+  expect(marks().filter((name) => !["LCP", "INP", "CLS"].includes(name!))).toEqual([]);
 });
 
 test("browser errors are reported, but not from the admin panel", async ({ page, reported }) => {

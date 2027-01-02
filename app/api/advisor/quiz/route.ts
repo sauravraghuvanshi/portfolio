@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const full = refuseSite("advisor-quiz", 40);
+  const full = refuseSite("advisor-quiz");
   if (full) return full;
 
   const userMessage =

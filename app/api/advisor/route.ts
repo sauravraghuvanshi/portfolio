@@ -1,6 +1,8 @@
 import { streamFoundryAgent } from "@/lib/ai/foundry-agent";
 import { buildAdvisorSystemPrompt } from "@/lib/ai/advisor-prompt";
+import { recordAction } from "@/lib/analytics-store";
 import { AdvisorRequestSchema, AdvisorResultSchema } from "@/lib/api-schemas";
+import { countsAsVisitor } from "@/lib/counts-as-visitor";
 import { refuseSite, refuseVisitor } from "@/lib/rate-limit";
 import type { ChatMessage } from "@/types/foundry";
 
@@ -64,8 +66,9 @@ export async function POST(req: Request) {
     );
   }
 
-  const full = refuseSite("advisor", 40);
+  const full = refuseSite("advisor");
   if (full) return full;
+  if (await countsAsVisitor(req)) recordAction({ action: "advisor", path: "/advisor" });
 
   const userMessage = buildUserMessage(parsed.data);
   const messages: ChatMessage[] = [{ role: "user", content: userMessage }];

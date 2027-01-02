@@ -9,9 +9,8 @@
  * Why a client beacon rather than a server-side hook: every public page sets
  * `export const revalidate = 60`, so server components do NOT run per visit —
  * they run per regeneration. A counter incremented in a server component would
- * undercount by orders of magnitude. `proxy.ts` only matches `/admin/*`, so it
- * cannot count either. The only correct
- * place is a Node-runtime route hit by a client beacon.
+ * undercount by orders of magnitude. The only correct place is a Node-runtime
+ * route hit by a client beacon.
  *
  * Privacy: no cookie, no raw IP, no third party. Visitor identity is a salted
  * SHA-256 truncated to 12 hex chars, with the salt rotating daily — yesterday's
@@ -25,11 +24,14 @@
  * clobber each other's JSON on the shared volume. At that point this needs to
  * move to Table Storage or an append-only log per instance.
  */
-import "server-only";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+import { dayKey } from "./day-key";
+import { shared } from "./shared";
 import { writeFileAtomic } from "./write-file";
+
+export { dayKey };
 
 const isAzure = !!process.env.WEBSITE_SITE_NAME;
 
@@ -39,7 +41,7 @@ export const analyticsFile = isAzure
   : path.join(process.cwd(), ".data", "analytics.json");
 
 /** Days of history retained. Older buckets are pruned on every flush. */
-const RETENTION_DAYS = 90;
+const RETENTION_DAYS = 200;
 /** Cap on per-day visitor hashes, so a bot storm cannot grow the file forever. */
 const MAX_HASHES_PER_DAY = 5000;
 /** Cap on distinct paths / referrers tracked per day. */
@@ -52,7 +54,16 @@ export interface DayBucket {
   views: number;
   visitors: number;
   paths: Record<string, number>;
+  /** Every page of a visit, by the site it came from. Only on days before `clicksSince`. */
   referrers: Record<string, number>;
+  /** Every visit once, as `google.com|/blog`: the site it came from and the page it began on. */
+  arrivals?: Record<string, number>;
+  /** What visits led to, by the names in lib/visitor-actions.ts. */
+  actions?: Record<string, number>;
+  /** The pages those actions happened on. */
+  actionPaths?: Record<string, number>;
+  /** How many of them were links in an answer from the chatbot. */
+  chatLinks?: number;
   /** Visitor hashes, retained only for today and yesterday. */
   hashes?: string[];
 }
@@ -61,12 +72,9 @@ export interface AnalyticsData {
   version: 1;
   /** ISO date (YYYY-MM-DD) collection began — powers the "Collecting since" empty state. */
   startedAt: string;
+  /** The day it began to count arrivals and clicks as well. */
+  clicksSince?: string;
   days: Record<string, DayBucket>;
-}
-
-/** YYYY-MM-DD in UTC. Using UTC keeps day boundaries stable regardless of host TZ. */
-export function dayKey(d: Date = new Date()): string {
-  return d.toISOString().slice(0, 10);
 }
 
 function emptyBucket(): DayBucket {
@@ -77,26 +85,29 @@ function emptyData(): AnalyticsData {
   return { version: 1, startedAt: dayKey(), days: {} };
 }
 
-/** In-memory working copy. `null` until first read. */
-let cache: AnalyticsData | null = null;
-let pending = 0;
-let flushTimer: NodeJS.Timeout | null = null;
-let exitHookInstalled = false;
+/** The working copy. The route that counts and the admin pages that show it must see the same one. */
+const state = shared("analytics", () => ({
+  /** `null` until first read. */
+  cache: null as AnalyticsData | null,
+  pending: 0,
+  flushTimer: null as NodeJS.Timeout | null,
+  exitHookInstalled: false,
+}));
 
 function load(): AnalyticsData {
-  if (cache) return cache;
+  if (state.cache) return state.cache;
   try {
     const raw = fs.readFileSync(analyticsFile, "utf8");
     const parsed = JSON.parse(raw) as AnalyticsData;
     if (parsed && parsed.version === 1 && parsed.days) {
-      cache = { ...parsed, days: parsed.days ?? {} };
-      return cache;
+      state.cache = { ...parsed, days: parsed.days ?? {} };
+      return state.cache;
     }
   } catch {
     // Missing or corrupt file — start fresh rather than crash the request.
   }
-  cache = emptyData();
-  return cache;
+  state.cache = emptyData();
+  return state.cache;
 }
 
 /** Drop buckets older than the retention window and stale hash lists. */
@@ -122,12 +133,12 @@ function prune(data: AnalyticsData): void {
 }
 
 function flush(): void {
-  if (!cache || pending === 0) return;
+  if (!state.cache || state.pending === 0) return;
   try {
-    prune(cache);
+    prune(state.cache);
     fs.mkdirSync(path.dirname(analyticsFile), { recursive: true });
-    writeFileAtomic(analyticsFile, JSON.stringify(cache));
-    pending = 0;
+    writeFileAtomic(analyticsFile, JSON.stringify(state.cache));
+    state.pending = 0;
   } catch {
     // Volume hiccup — keep the buffer and retry on the next flush rather than
     // failing the beacon request.
@@ -135,25 +146,25 @@ function flush(): void {
 }
 
 function scheduleFlush(): void {
-  if (!exitHookInstalled && typeof process !== "undefined") {
-    exitHookInstalled = true;
+  if (!state.exitHookInstalled && typeof process !== "undefined") {
+    state.exitHookInstalled = true;
     process.on("beforeExit", flush);
   }
-  if (pending >= FLUSH_AFTER_EVENTS) {
-    if (flushTimer) {
-      clearTimeout(flushTimer);
-      flushTimer = null;
+  if (state.pending >= FLUSH_AFTER_EVENTS) {
+    if (state.flushTimer) {
+      clearTimeout(state.flushTimer);
+      state.flushTimer = null;
     }
     flush();
     return;
   }
-  if (flushTimer) return;
-  flushTimer = setTimeout(() => {
-    flushTimer = null;
+  if (state.flushTimer) return;
+  state.flushTimer = setTimeout(() => {
+    state.flushTimer = null;
     flush();
   }, FLUSH_AFTER_MS);
   // Do not hold the process open just to write counters.
-  flushTimer.unref?.();
+  state.flushTimer.unref?.();
 }
 
 /**
@@ -174,12 +185,12 @@ function visitorHash(ip: string, userAgent: string, day: string): string {
     .slice(0, 12);
 }
 
-/** Reduce a referrer URL to a bare hostname; "direct" when absent or same-origin. */
-export function normalizeReferrer(referrer: string | undefined, host: string | null): string {
+/** The site a visit came from, "direct" when the browser doesn't say, or null for someone who was already here. */
+function cameFrom(referrer: string | undefined, host: string | null): string | null {
   if (!referrer) return "direct";
   try {
     const url = new URL(referrer);
-    if (host && url.host === host) return "direct";
+    if (url.host === host) return null;
     return url.hostname.replace(/^www\./, "");
   } catch {
     return "direct";
@@ -198,6 +209,8 @@ function bump(map: Record<string, number>, key: string): void {
  */
 export function recordPageView(input: {
   path: string;
+  /** The first page since the visitor opened the site. */
+  first?: boolean;
   referrer?: string;
   host: string | null;
   ip: string;
@@ -206,10 +219,13 @@ export function recordPageView(input: {
   const data = load();
   const day = dayKey();
   const bucket = (data.days[day] ??= emptyBucket());
+  data.clicksSince ??= day;
 
   bucket.views += 1;
   bump(bucket.paths, input.path);
-  bump(bucket.referrers, normalizeReferrer(input.referrer, input.host));
+  const source = input.first ? cameFrom(input.referrer, input.host) : null;
+  bucket.arrivals ??= {};
+  if (source) bump(bucket.arrivals, `${source}|${input.path}`);
 
   const hash = visitorHash(input.ip, input.userAgent, day);
   bucket.hashes ??= [];
@@ -218,8 +234,22 @@ export function recordPageView(input: {
     bucket.visitors += 1;
   }
 
-  pending += 1;
+  state.pending += 1;
   scheduleFlush();
+}
+
+/** Count something a visitor did, and save it at once: there are few, and they matter most. */
+export function recordAction(input: { action: string; path?: string; fromChat?: boolean }): void {
+  const data = load();
+  const day = dayKey();
+  const bucket = (data.days[day] ??= emptyBucket());
+  data.clicksSince ??= day;
+  bump((bucket.actions ??= {}), input.action);
+  if (input.path) bump((bucket.actionPaths ??= {}), input.path);
+  if (input.fromChat) bucket.chatLinks = (bucket.chatLinks ?? 0) + 1;
+
+  state.pending += 1;
+  flush();
 }
 
 /**

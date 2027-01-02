@@ -1,27 +1,25 @@
 /**
  * Read model over `lib/analytics-store.ts`, shaped for the admin UI.
  *
- * Synchronous like every other metric getter in this codebase (`getAdminMetrics`
- * and the `lib/content.ts` loaders), so admin pages can call it directly in a
- * server component without a loading state.
- *
- * The store is authoritative; nothing here writes. Buckets are read live
- * (including anything still buffered in memory), which is why the pages that
- * consume this must stay `force-dynamic`.
+ * Synchronous like every other metric getter in this codebase, so admin pages can call it directly in a
+ * server component. Buckets are read live, which is why the pages that use this must stay `force-dynamic`.
  */
-import "server-only";
-import { readAnalytics, dayKey, type DayBucket } from "./analytics-store";
+import { readAnalytics, dayKey, type AnalyticsData, type DayBucket } from "./analytics-store";
+import { shortDay } from "./admin-format";
+import { ACTIONS, CHANNELS, channelFor, type Channel } from "./visitor-actions";
 
+export const PERIODS = [7, 30, 90] as const;
+/** What the dashboard shows. */
 export const WINDOW_DAYS = 30;
 
 export interface TrendPoint {
-  /** YYYY-MM-DD — the recharts x-axis key. */
+  /** YYYY-MM-DD */
   date: string;
-  /** Short human label, e.g. "10 Aug". */
+  /** "10 Aug" */
   label: string;
-  views: number;
-  visitors: number;
-  /** Index signature so this can feed the generic `ContentTimelineChart`. */
+  /** Named as they appear in the chart. */
+  pages: number;
+  visits: number;
   [key: string]: string | number;
 }
 
@@ -31,134 +29,142 @@ export interface RankedItem {
 }
 
 export interface AnalyticsMetrics {
-  /** False until the very first page view lands — drives the empty state. */
+  /** False until the very first page view. */
   hasData: boolean;
-  /** ISO date collection began, for "Collecting since …". */
-  startedAt: string;
-  /** Whole days elapsed since collection began. */
-  daysCollected: number;
+  /** The first day that is still kept. */
+  since: string;
+  /** The day it began to count clicks, and each visit once by where it came from. Null before the first one. */
+  clicksSince: string | null;
 
   viewsToday: number;
-  visitorsToday: number;
-  views30d: number;
-  /**
-   * Sum of per-day unique visitors across the window — NOT deduplicated across
-   * days. Someone who visits on three days counts three times. Deduplicating
-   * would require retaining every day's hash list, which the store deliberately
-   * discards after 48h so the identifier stays unlinkable across days. The UI
-   * labels this "Visitors (30d)", never "unique visitors".
-   */
-  uniqueVisitors30d: number;
-  totalViews: number;
+  visitsToday: number;
+  views: number;
+  /** One person on one day. Someone who comes on three days counts three times, because visitors can't be recognised the next day. */
+  visits: number;
+  /** Against the same number of days before, or null when those weren't all counted. */
+  viewsDelta: number | null;
+  visitsDelta: number | null;
 
-  /** Change vs. the immediately preceding 30-day window. */
-  viewsDelta: number;
-  visitorsDelta: number;
-
-  /** Exactly WINDOW_DAYS rows, oldest first, zero-filled for silent days. */
+  /** One row per day, oldest first, also for days without visits. */
   trend: TrendPoint[];
-  /** Views only, for `StatCard`'s inline sparkline. */
-  sparkline: number[];
+  /** `began` counts visits that started on the page, `clicks` the clicks in ACTIONS that happened there. */
+  pages: { path: string; views: number; began: number; clicks: number }[];
+  channels: { channel: Channel; visits: number; hosts: RankedItem[] }[];
+  /** Where visits came from and where they began. */
+  arrivals: { host: string; path: string; visits: number }[];
 
-  topPages: RankedItem[];
-  topReferrers: RankedItem[];
-  /** Convenience for the dashboard's "Top page" card. */
-  topPage: RankedItem | null;
+  actions: { action: string; clicks: number; details: RankedItem[] }[];
+  /** Clicks that can start a conversation. */
+  contacts: number;
+  /** Visits on the days whose clicks were counted, so that a rate compares like with like. */
+  visitsWithClicks: number;
+  /** Clicks on a link in an answer from the chatbot. */
+  chatLinks: number;
 }
 
-/** Day keys for a window ending today, oldest first. */
-function windowKeys(days: number, endOffset = 0): string[] {
-  const keys: string[] = [];
-  for (let i = days - 1 + endOffset; i >= endOffset; i--) {
-    const d = new Date();
-    d.setUTCDate(d.getUTCDate() - i);
-    keys.push(dayKey(d));
-  }
-  return keys;
+const EMPTY: DayBucket = { views: 0, visitors: 0, paths: {}, referrers: {} };
+
+/** Days ending `endOffset` days before today, oldest first. */
+function windowKeys(today: string, days: number, endOffset = 0): string[] {
+  return Array.from({ length: days }, (_, i) =>
+    dayKey(new Date(Date.parse(today) - (days - 1 - i + endOffset) * 86_400_000))
+  );
 }
 
-/** "2026-08-10" → "10 Aug". */
-function shortLabel(key: string): string {
-  const [, month, day] = key.split("-");
-  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  return `${Number(day)} ${MONTHS[Number(month) - 1] ?? ""}`.trim();
+function add(totals: Map<string, number>, counts: Record<string, number> = {}): void {
+  for (const [name, value] of Object.entries(counts)) totals.set(name, (totals.get(name) ?? 0) + value);
 }
 
-/** Merge counter maps across buckets and return the top N, descending. */
-function rank(
-  buckets: DayBucket[],
-  pick: (b: DayBucket) => Record<string, number>,
-  limit: number
-): RankedItem[] {
-  const merged = new Map<string, number>();
+const ranked = (totals: Map<string, number>): RankedItem[] =>
+  [...totals].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
+
+/** "code|Token Economics Live" and "google.com|/blog" */
+function split(key: string): [string, string] {
+  const at = key.indexOf("|");
+  return at < 0 ? [key, ""] : [key.slice(0, at), key.slice(at + 1)];
+}
+
+export function getAnalyticsMetrics(
+  days: number = WINDOW_DAYS,
+  data: AnalyticsData = readAnalytics(),
+  today: string = dayKey()
+): AnalyticsMetrics {
+  const bucketsFor = (keys: string[]) => keys.map((key) => data.days[key] ?? EMPTY);
+  const sum = (buckets: DayBucket[], field: "views" | "visitors") => buckets.reduce((n, b) => n + b[field], 0);
+
+  const keys = windowKeys(today, days);
+  const buckets = bucketsFor(keys);
+  const earlierKeys = windowKeys(today, days, days);
+  const earlier = bucketsFor(earlierKeys);
+  const since = Object.keys(data.days).sort()[0] ?? today;
+  const change = (field: "views" | "visitors") =>
+    since <= earlierKeys[0] ? sum(buckets, field) - sum(earlier, field) : null;
+
+  const views = new Map<string, number>();
+  const clicks = new Map<string, number>();
+  const actions = new Map<string, number>();
+  const arrivals = new Map<string, number>();
+  const hosts = new Map<string, number>();
   for (const bucket of buckets) {
-    for (const [name, value] of Object.entries(pick(bucket) ?? {})) {
-      merged.set(name, (merged.get(name) ?? 0) + value);
-    }
+    add(views, bucket.paths);
+    add(clicks, bucket.actionPaths);
+    add(actions, bucket.actions);
+    add(arrivals, bucket.arrivals);
+    if (!bucket.arrivals) add(hosts, bucket.referrers);
   }
-  return [...merged.entries()]
-    .map(([name, value]) => ({ name, value }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, limit);
-}
+  const began = new Map<string, number>();
+  for (const [key, value] of arrivals) {
+    const [host, path] = split(key);
+    add(hosts, { [host]: value });
+    add(began, { [path]: value });
+  }
 
-export function getAnalyticsMetrics(): AnalyticsMetrics {
-  const data = readAnalytics();
-  const days = data.days ?? {};
-  const today = dayKey();
+  const byHost = ranked(hosts);
+  const channels = CHANNELS.map((channel) => {
+    const own = byHost.filter((h) => channelFor(h.name) === channel);
+    return { channel, visits: own.reduce((n, h) => n + h.value, 0), hosts: own };
+  });
 
-  const currentKeys = windowKeys(WINDOW_DAYS);
-  const priorKeys = windowKeys(WINDOW_DAYS, WINDOW_DAYS);
+  const byAction = new Map<string, { clicks: number; details: RankedItem[] }>();
+  for (const { name, value } of ranked(actions)) {
+    const [action, what] = split(name);
+    const entry = byAction.get(action) ?? { clicks: 0, details: [] };
+    entry.clicks += value;
+    if (what) entry.details.push({ name: what, value });
+    byAction.set(action, entry);
+  }
 
-  const bucketFor = (key: string): DayBucket =>
-    days[key] ?? { views: 0, visitors: 0, paths: {}, referrers: {} };
-
-  const currentBuckets = currentKeys.map(bucketFor);
-  const priorBuckets = priorKeys.map(bucketFor);
-
-  const sum = (buckets: DayBucket[], field: "views" | "visitors") =>
-    buckets.reduce((n, b) => n + (b[field] ?? 0), 0);
-
-  const views30d = sum(currentBuckets, "views");
-  const visitors30d = sum(currentBuckets, "visitors");
-  const priorViews = sum(priorBuckets, "views");
-  const priorVisitors = sum(priorBuckets, "visitors");
-
-  // Lifetime total spans everything retained (90 days), not just the window.
-  const totalViews = Object.values(days).reduce((n, b) => n + (b.views ?? 0), 0);
-
-  const trend: TrendPoint[] = currentKeys.map((key, i) => ({
-    date: key,
-    label: shortLabel(key),
-    views: currentBuckets[i].views ?? 0,
-    visitors: currentBuckets[i].visitors ?? 0,
-  }));
-
-  const topPages = rank(currentBuckets, (b) => b.paths, 8);
-  const todayBucket = bucketFor(today);
-
+  const todayBucket = data.days[today] ?? EMPTY;
   return {
-    hasData: totalViews > 0,
-    startedAt: data.startedAt,
-    daysCollected: Math.max(
-      1,
-      Math.round((Date.parse(today) - Date.parse(data.startedAt)) / 86_400_000) + 1
-    ),
-
-    viewsToday: todayBucket.views ?? 0,
-    visitorsToday: todayBucket.visitors ?? 0,
-    views30d,
-    uniqueVisitors30d: visitors30d,
-    totalViews,
-
-    viewsDelta: views30d - priorViews,
-    visitorsDelta: visitors30d - priorVisitors,
-
-    trend,
-    sparkline: trend.map((p) => p.views),
-
-    topPages,
-    topReferrers: rank(currentBuckets, (b) => b.referrers, 8),
-    topPage: topPages[0] ?? null,
+    hasData: Object.keys(data.days).length > 0,
+    since,
+    clicksSince: data.clicksSince ?? null,
+    viewsToday: todayBucket.views,
+    visitsToday: todayBucket.visitors,
+    views: sum(buckets, "views"),
+    visits: sum(buckets, "visitors"),
+    viewsDelta: change("views"),
+    visitsDelta: change("visitors"),
+    trend: keys.map((key, i) => ({
+      date: key,
+      label: shortDay(key),
+      pages: buckets[i].views,
+      visits: buckets[i].visitors,
+    })),
+    pages: ranked(views).map(({ name, value }) => ({
+      path: name,
+      views: value,
+      began: began.get(name) ?? 0,
+      clicks: clicks.get(name) ?? 0,
+    })),
+    channels: channels.filter((c) => c.visits > 0).sort((a, b) => b.visits - a.visits),
+    arrivals: ranked(arrivals).map(({ name, value }) => {
+      const [host, path] = split(name);
+      return { host, path, visits: value };
+    }),
+    actions: [...byAction].map(([action, entry]) => ({ action, ...entry })).sort((a, b) => b.clicks - a.clicks),
+    contacts: [...byAction].reduce((n, [action, entry]) => n + (ACTIONS[action]?.contact ? entry.clicks : 0), 0),
+    visitsWithClicks: keys.reduce((n, key, i) => n + (data.clicksSince && key >= data.clicksSince ? buckets[i].visitors : 0), 0),
+    chatLinks: buckets.reduce((n, b) => n + (b.chatLinks ?? 0), 0),
   };
 }

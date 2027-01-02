@@ -49,6 +49,16 @@ async function load() {
   return insights;
 }
 
+/** Google's three speed marks: how soon the content shows, how soon a click works, and how much things jump around. */
+const SPEED_MARKS = ["LCP", "INP", "CLS"];
+
+/** A mark can come several times while the visitor stays. `id` tells which ones belong together; the last one counts. */
+export async function trackSpeedMark({ name, value, id }: { name: string; value: number; id: string }) {
+  if (!enabled || isAdmin(location.pathname) || !SPEED_MARKS.includes(name)) return;
+  client ??= load();
+  (await client).trackMetric({ name, average: value }, { id });
+}
+
 /**
  * Reports a page view to Application Insights, and from then on its load time and any browser errors.
  * Skips the admin panel and automated browsers, and does nothing without a connection string.

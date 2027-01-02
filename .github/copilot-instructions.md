@@ -62,6 +62,8 @@ Before the session ends or when the user says "done", "that's all", "push", or s
 - **No console.log in production** — use `const log = isDev ? console.log : () => {};`
 - **Zod validation** at API boundaries — schemas in `lib/api-schemas.ts`
 - **No stored Azure credentials:** the app uses its managed identity, deploys use GitHub OIDC, scripts use `az login`. SCM and FTP basic auth stay off; a 401 from Kudu means a missing role, not a switch to turn back on
+- **Pages and API routes don't share variables:** the live build loads each with its own copy of every module. Keep state that both need in `shared()` from `lib/shared.ts`
+- **Insight pages only show what was measured**, with source and age, or say that it wasn't
 - **Testimonials are removed** — company compliance, do not add back
 
 ## Content Pipeline

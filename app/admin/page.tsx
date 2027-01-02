@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getAdminMetrics } from "@/lib/admin-metrics";
 import { getAnalyticsMetrics, WINDOW_DAYS } from "@/lib/admin-analytics";
+import { fullDay } from "@/lib/admin-format";
+import { getPageNames } from "@/lib/page-names";
 import {
   FileText,
   BookOpen,
@@ -38,6 +40,7 @@ export default async function AdminDashboard() {
   await requireAdmin();
   const m = getAdminMetrics();
   const a = getAnalyticsMetrics();
+  const topPage = a.pages.at(0);
 
   // Sum every series in a timeline row. Derived from the row itself rather than
   // a hand-written list of kinds, so adding a series in `admin-metrics.ts`
@@ -202,18 +205,18 @@ export default async function AdminDashboard() {
           <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
             <StatCard
               label={`Views (${WINDOW_DAYS}d)`}
-              value={a.views30d}
-              delta={a.viewsDelta}
+              value={a.views}
+              delta={a.viewsDelta ?? undefined}
               deltaLabel="vs prev"
               icon={<Eye />}
               accent="text-brand-400"
-              sparkline={a.sparkline}
+              sparkline={a.trend.map((day) => day.pages)}
               delay={0}
             />
             <StatCard
-              label={`Visitors (${WINDOW_DAYS}d)`}
-              value={a.uniqueVisitors30d}
-              delta={a.visitorsDelta}
+              label={`Visits (${WINDOW_DAYS}d)`}
+              value={a.visits}
+              delta={a.visitsDelta ?? undefined}
               deltaLabel="vs prev"
               icon={<Users />}
               accent="text-emerald-400"
@@ -238,17 +241,17 @@ export default async function AdminDashboard() {
                 </p>
               </div>
               <p className="mt-3 truncate text-xl font-bold text-white">
-                {a.topPage?.name ?? "—"}
+                {topPage ? getPageNames()(topPage.path).title : "—"}
               </p>
               <p className="mt-1 text-xs text-slate-400">
-                {a.topPage ? `${a.topPage.value} views` : "No views yet"}
+                {topPage ? `${topPage.views} views` : "No views yet"}
               </p>
             </MotionCard>
           </div>
         ) : (
           <MotionCard className="p-6 text-center">
             <p className="text-base font-semibold text-white">
-              Collecting since {a.startedAt}
+              Collecting since {fullDay(a.since)}
             </p>
             <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-400">
               No page views recorded yet. There is no historical data to

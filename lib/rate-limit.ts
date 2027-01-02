@@ -3,13 +3,14 @@
  * No external dependencies — uses a Map with automatic cleanup.
  */
 import { clientIp } from "./client-ip";
+import { shared } from "./shared";
 
 interface RateLimitEntry {
   count: number;
   resetTime: number;
 }
 
-const store = new Map<string, RateLimitEntry>();
+const store = shared("rate-limits", () => new Map<string, RateLimitEntry>());
 
 // Cleanup stale entries every 5 minutes
 if (typeof setInterval !== "undefined") {
@@ -85,10 +86,20 @@ export function refuseVisitor(req: Request, name: string, config: RateLimitConfi
   return allowed ? null : rateLimitResponse(resetInSeconds);
 }
 
-/** Last check before the model is called: a daily limit for all visitors together, so the bill has a ceiling. */
-export function refuseSite(name: string, perDay: number): Response | null {
-  const { allowed, resetInSeconds } = checkRateLimit(`${name}:all`, { limit: perDay, windowSeconds: 86_400 });
+/** AI requests a day for all visitors together, so the bill has a ceiling. */
+export const SITE_LIMITS = { chatbot: 200, advisor: 40, "advisor-quiz": 40 } as const;
+type SiteLimit = keyof typeof SITE_LIMITS;
+
+/** Last check before the model is called. */
+export function refuseSite(name: SiteLimit): Response | null {
+  const { allowed, resetInSeconds } = checkRateLimit(`${name}:all`, { limit: SITE_LIMITS[name], windowSeconds: 86_400 });
   return allowed ? null : rateLimitResponse(resetInSeconds);
+}
+
+/** How much of a daily limit is used. The count starts again when the app restarts. */
+export function usedOfSiteLimit(name: SiteLimit): number {
+  const entry = store.get(`${name}:all`);
+  return entry && Date.now() < entry.resetTime ? entry.count : 0;
 }
 
 /**

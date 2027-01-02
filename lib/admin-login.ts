@@ -1,5 +1,6 @@
 import { clientIp } from "./client-ip";
 import { checkRateLimit, clearRateLimit } from "./rate-limit";
+import { recordSignIn } from "./sign-in-log";
 
 const hash = async (text: string) =>
   Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))).toString("hex");
@@ -29,10 +30,12 @@ export async function checkLogin(
   );
   if (givenName !== name || givenPassword !== secret) {
     console.warn(`[auth] Wrong user name or password from ${address}`);
+    recordSignIn(false, address);
     return "wrong";
   }
   clearRateLimit(`login:${address}`);
   console.info(`[auth] Signed in from ${address}`);
+  recordSignIn(true, address);
   return "ok";
 }
 

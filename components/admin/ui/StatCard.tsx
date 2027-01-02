@@ -8,7 +8,8 @@ import { MotionCard } from "./MotionCard";
 
 interface StatCardProps {
   label: string;
-  value: number;
+  /** Text is shown as it is; a number counts up. */
+  value: number | string;
   delta?: number;
   deltaLabel?: string;
   icon: ReactNode;
@@ -18,6 +19,8 @@ interface StatCardProps {
   sparkline?: number[];
   delay?: number;
   suffix?: string;
+  /** A line of explanation below the value. */
+  hint?: string;
 }
 
 function AnimatedNumber({ value }: { value: number }) {
@@ -88,6 +91,7 @@ export function StatCard({
   sparkline,
   delay = 0,
   suffix,
+  hint,
 }: StatCardProps) {
   const trend =
     delta === undefined ? "flat" : delta > 0 ? "up" : delta < 0 ? "down" : "flat";
@@ -126,10 +130,11 @@ export function StatCard({
       </div>
       <div className="mt-3 flex items-baseline gap-1.5">
         <p className="text-3xl font-bold tabular-nums text-white">
-          <AnimatedNumber value={value} />
+          {typeof value === "number" ? <AnimatedNumber value={value} /> : value}
           {suffix && <span className="ml-0.5 text-lg text-slate-400">{suffix}</span>}
         </p>
       </div>
+      {hint && <p className="mt-1 text-xs text-slate-400">{hint}</p>}
       {sparkline && sparkline.length > 1 && (
         <div className={cn("mt-3", accent)}>
           <Sparkline points={sparkline} />

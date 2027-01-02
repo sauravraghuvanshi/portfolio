@@ -1,7 +1,9 @@
 import { streamFoundryAgent } from "@/lib/ai/foundry-agent";
 import { buildChatbotSystemPrompt } from "@/lib/ai/chatbot-prompt";
 import { getKnownLinks, keepKnownLinks } from "@/lib/ai/known-links";
+import { recordAction } from "@/lib/analytics-store";
 import { ChatRequestSchema } from "@/lib/api-schemas";
+import { countsAsVisitor } from "@/lib/counts-as-visitor";
 import { refuseSite, refuseVisitor } from "@/lib/rate-limit";
 import type { ChatMessage } from "@/types/foundry";
 
@@ -28,8 +30,9 @@ export async function POST(req: Request) {
   }
   const { messages } = parsed.data;
 
-  const full = refuseSite("chatbot", 200);
+  const full = refuseSite("chatbot");
   if (full) return full;
+  if (await countsAsVisitor(req)) recordAction({ action: "chat" });
 
   const textId = `txt-${Date.now()}`;
 

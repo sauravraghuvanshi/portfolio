@@ -336,7 +336,13 @@ export const PageViewSchema = z.object({
     .min(1)
     .max(300)
     .refine((v) => v.startsWith("/"), "path must start with /"),
+  /** The first page since the visitor opened the site. */
+  first: z.boolean().optional(),
   referrer: z.string().max(500).optional(),
+  /** Set when a link was clicked instead of a page opened. */
+  href: z.string().max(2000).optional(),
+  /** The link was in an answer from the chatbot. */
+  chat: z.boolean().optional(),
 });
 
 // ---------- AI Writer images ----------

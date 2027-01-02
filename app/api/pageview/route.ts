@@ -1,5 +1,5 @@
 /**
- * First-party page-view beacon.
+ * First-party beacon for page views and for clicks that matter, such as the booking page.
  *
  * `runtime = "nodejs"` is required: the store writes to the persistent volume
  * with `fs`, which the Edge runtime cannot do. No other route in this app
@@ -11,16 +11,15 @@
  */
 import sitemap from "@/app/sitemap";
 import { PageViewSchema } from "@/lib/api-schemas";
-import { recordPageView } from "@/lib/analytics-store";
+import { recordAction, recordPageView } from "@/lib/analytics-store";
 import { clientIp } from "@/lib/client-ip";
+import { getCertifications, getProjects, getTalks } from "@/lib/content";
+import { countsAsVisitor } from "@/lib/counts-as-visitor";
 import { checkRateLimit, rateLimitResponse } from "@/lib/rate-limit";
+import { actionFor } from "@/lib/visitor-actions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-/** Crawlers announce themselves; honouring that keeps the numbers about humans. */
-const BOT_UA =
-  /bot|crawler|spider|crawling|slurp|bingpreview|headless|lighthouse|pingdom|uptime|curl|wget|python-requests|axios|monitor|preview|facebookexternalhit|embedly|scrapy/i;
 
 const NO_CONTENT = new Response(null, { status: 204 });
 
@@ -32,8 +31,7 @@ export async function POST(req: Request) {
   const rl = checkRateLimit(`pageview:${ip}`, { limit: 120, windowSeconds: 3600 });
   if (!rl.allowed) return rateLimitResponse(rl.resetInSeconds);
 
-  const userAgent = req.headers.get("user-agent") ?? "";
-  if (!userAgent || BOT_UA.test(userAgent)) return NO_CONTENT;
+  if (!(await countsAsVisitor(req))) return NO_CONTENT;
 
   let body: unknown;
   try {
@@ -47,17 +45,23 @@ export async function POST(req: Request) {
 
   // Only real public pages count. Made-up paths would otherwise fill the day's list
   // and push real pages out of it.
-  const path = parsed.data.path;
+  const { path, first, referrer, href, chat } = parsed.data;
   if (!sitemap().some((page) => new URL(page.url).pathname === path)) return NO_CONTENT;
 
   try {
-    recordPageView({
-      path,
-      referrer: parsed.data.referrer,
-      host: req.headers.get("host"),
-      ip,
-      userAgent,
-    });
+    if (href) {
+      const action = actionFor(href, { projects: getProjects(), talks: getTalks(), certificates: getCertifications() });
+      if (action) recordAction({ action, path, fromChat: chat });
+    } else {
+      recordPageView({
+        path,
+        first,
+        referrer,
+        host: req.headers.get("host"),
+        ip,
+        userAgent: req.headers.get("user-agent") ?? "",
+      });
+    }
   } catch {
     // Never let a counter failure reach the client.
   }
