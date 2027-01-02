@@ -61,7 +61,7 @@ Before the session ends or when the user says "done", "that's all", "push", or s
 - **Auth:** `ManagedIdentityCredential` on production (detected via `WEBSITE_SITE_NAME`), `AzureCliCredential` on local
 - **No console.log in production** — use `const log = isDev ? console.log : () => {};`
 - **Zod validation** at API boundaries — schemas in `lib/api-schemas.ts`
-- **SCM auth check before push:** `az rest --method get` to verify `basicPublishingCredentialsPolicies/scm`
+- **No stored Azure credentials:** the app uses its managed identity, deploys use GitHub OIDC, scripts use `az login`. SCM and FTP basic auth stay off; a 401 from Kudu means a missing role, not a switch to turn back on
 - **Testimonials are removed** — company compliance, do not add back
 
 ## Content Pipeline
@@ -77,7 +77,7 @@ Before the session ends or when the user says "done", "that's all", "push", or s
 |---|---|
 | Subscription | `60e58e3f-da14-4fa7-89dd-3d0369ddbc8b` (Visual Studio Enterprise) |
 | RG | `rg-saurav-portfolio` (Central India) |
-| App Service | `saurav-portfolio` (B1, Linux, Node 20) |
+| App Service | `saurav-portfolio` (B1, Linux, Node 24) |
 | AI Foundry | `saurav-portfolio-ai` (East US) — Agent: `saurav-portfolio-ai-project-agent` |
 
 ## CI/CD

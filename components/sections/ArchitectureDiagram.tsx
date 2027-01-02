@@ -122,7 +122,7 @@ const serviceGroups: ServiceGroup[] = [
       {
         id: "app-service",
         name: "Azure App Service",
-        tier: "B1 · asp-saurav-portfolio · Linux · Node 20 LTS",
+        tier: "B1 · asp-saurav-portfolio · Linux · Node 24 LTS",
         region: "Central India",
         purpose:
           "Runs the Next.js 16 standalone server. Serves SSR pages, API routes, and static assets. Standalone build keeps the deploy zip at ~30 MB vs ~300 MB with full node_modules.",
@@ -131,9 +131,9 @@ const serviceGroups: ServiceGroup[] = [
           "output: standalone in next.config.ts — minimal self-contained build",
           "Startup: node server.js (no npm start needed)",
           "postbuild.mjs copies public/ + .next/static/ into .next/standalone/",
-          "SCM basic auth enabled for Kudu zip-deploy (tenant policy override required)",
-          "System-assigned Managed Identity for passwordless access to AI Foundry",
-          "App settings: AUTH_SECRET, AZURE_OPENAI_*, AZURE_FOUNDRY_* (no AI key in prod)",
+          "HTTPS only, with FTP and password-based deployment switched off",
+          "System-assigned Managed Identity for AI Foundry, image generation and Blob Storage",
+          "App settings hold addresses and the admin sign-in, no Azure keys or connection strings",
         ],
         icon: <Server size={20} />,
         color: "blue",
@@ -150,8 +150,8 @@ const serviceGroups: ServiceGroup[] = [
         details: [
           "Account: sauravportfoliomedia (Standard_LRS · StorageV2)",
           "Container: blog-images (public blob access — serves media in MDX content)",
-          "Container: portfolio-rag (public blob — RAG source files for AI vector store)",
           "Upload path: admin panel → POST /api/admin/upload → @azure/storage-blob",
+          "Auth: Managed Identity with access to this one container; account keys are switched off",
           "Public URL: https://sauravportfoliomedia.blob.core.windows.net/blog-images/{file}",
           "No CDN — B1 tier portfolio; add Azure Front Door for production latency SLAs",
         ],
@@ -199,7 +199,7 @@ const serviceGroups: ServiceGroup[] = [
           "Model: gpt-image-2 · Deployment: gpt-image-2-1 (East US 2)",
           "Endpoint: AZURE_OPENAI_IMAGE_ENDPOINT env var",
           "Output: 1792×1024 PNG uploaded to Azure Blob Storage (blog-images container)",
-          "Auth: API key (separate from Foundry — different endpoint)",
+          "Auth: Managed Identity (Cognitive Services OpenAI User)",
           "Rate: images generated on demand, not in a batch pipeline",
         ],
         icon: <Upload size={20} />,
@@ -239,11 +239,11 @@ const serviceGroups: ServiceGroup[] = [
         cost: "$0 / month",
         details: [
           "Trigger: push to main branch → .github/workflows/deploy.yml",
-          "Steps: npm ci → NEXT_TURBOPACK=0 npm run build → zip .next/standalone/",
-          "Deploy: curl POST to Kudu /api/zipdeploy with AZURE_DEPLOY_USER + PASSWORD",
+          "Build: npm ci → npm run build → zip .next/standalone/, in a job without Azure access",
+          "Deploy: Kudu /api/zipdeploy with a short-lived token from GitHub OIDC, no stored password",
           "SCM_DO_BUILD_DURING_DEPLOYMENT=false — deploys pre-built artifacts",
           "Post-deploy: npm run verify:live smoke-tests all 13 public routes",
-          "Recovery: re-enable SCM basic auth via az rest if 401s appear after tenant policy resets",
+          "Every action is pinned to an exact commit; Dependabot and CodeQL watch the repo",
         ],
         icon: <GitBranch size={20} />,
         color: "green",
@@ -254,14 +254,13 @@ const serviceGroups: ServiceGroup[] = [
         name: "Managed Identity",
         tier: "System-assigned · RBAC",
         purpose:
-          "Enables passwordless auth from App Service to AI Foundry. Zero API keys in production environment variables for AI calls. Detected via WEBSITE_SITE_NAME (auto-set by App Service).",
+          "Signs the app in to AI Foundry, image generation and Blob Storage without a password. Production holds no Azure API keys or connection strings, and those services refuse keys. Detected via WEBSITE_SITE_NAME (auto-set by App Service).",
         cost: "$0",
         details: [
           "Type: system-assigned (lifecycle tied to App Service)",
-          "Principal ID: b35f1102-df4f-4192-8c6f-f2185576f2cf",
-          "RBAC role 1: Cognitive Services User (AI API calls)",
-          "RBAC role 2: Azure AI Developer (MCP On-Behalf-Of auth flow)",
-          "RBAC role 3: AcrPush (scoped to AI Foundry account)",
+          "AI Foundry: Cognitive Services User + Azure AI Developer",
+          "Image generation: Cognitive Services OpenAI User",
+          "Blob Storage: Storage Blob Data Contributor, on the blog-images container only",
           "Local fallback: AzureCliCredential (requires az login — not deployed to prod)",
           "Detection: if (process.env.WEBSITE_SITE_NAME) → ManagedIdentityCredential",
         ],
@@ -308,7 +307,7 @@ const archChoices = [
     why: "Security",
     whyColor: "blue" as Color,
     icon: <Lock size={14} />,
-    body: "No AI API key in environment variables. App Service's system-assigned identity authenticates directly with AI Foundry via AAD tokens (Cognitive Services User + Azure AI Developer roles). Rotating credentials is a non-event. This is how enterprise Azure workloads should be configured.",
+    body: "No Azure keys or connection strings in environment variables. App Service's system-assigned identity gets short-lived Entra tokens for AI Foundry, image generation and Blob Storage, and each of them refuses keys. There is nothing to leak or rotate. This is how enterprise Azure workloads should be configured.",
   },
   {
     title: "Filesystem content over a database",
@@ -676,7 +675,7 @@ export default function ArchitectureDiagram() {
                 className="flex flex-wrap items-center gap-2"
               >
                 <FlowStep icon={<Globe size={16} />} label="Browser" sub="HTTPS" step={1} reduce={reduce} />
-                <FlowStep icon={<Server size={16} />} label="App Service" sub="Node 20" step={2} reduce={reduce} />
+                <FlowStep icon={<Server size={16} />} label="App Service" sub="Node 24" step={2} reduce={reduce} />
                 <FlowStep icon={<Search size={16} />} label="Next.js SSR" sub="App Router" step={3} reduce={reduce} />
                 <FlowStep icon={<Database size={16} />} label="JSON / MDX" sub="content/" step={4} reduce={reduce} />
                 <FlowStep icon={<Globe size={16} />} label="HTML" sub="response" step={5} isLast reduce={reduce} />

@@ -115,7 +115,6 @@ export function getInfraMetrics(): InfraMetrics {
       notes: "Cover image + inline image generation for AI Writer drafts.",
       envKeys: envKeysFor([
         "AZURE_OPENAI_IMAGE_ENDPOINT",
-        "AZURE_OPENAI_IMAGE_API_KEY",
         "AZURE_OPENAI_IMAGE_DEPLOYMENT",
       ]),
       color: "#ec4899",
@@ -132,18 +131,9 @@ export function getInfraMetrics(): InfraMetrics {
       // — a var nothing sets — so the endpoint link was always null.
       endpoint: process.env.NEXT_PUBLIC_AZURE_STORAGE_URL ?? null,
       notes: "Hosts uploaded media (cover images, AI-generated images).",
-      // The vars the storage code actually depends on: azure-storage.ts throws
-      // without AZURE_STORAGE_CONNECTION_STRING (a server secret), and uploaded
-      // images only render because NEXT_PUBLIC_AZURE_STORAGE_URL is inlined at
-      // build. The old list named AZURE_STORAGE_ACCOUNT_NAME + AZURE_STORAGE_CONTAINER
-      // — neither is read anywhere (the real container var is
-      // AZURE_STORAGE_CONTAINER_NAME, and it's optional with a "blog-images"
-      // fallback). Listing the phantoms is what showed two ✗ on an operational
-      // service.
-      envKeys: envKeysFor([
-        "AZURE_STORAGE_CONNECTION_STRING",
-        "NEXT_PUBLIC_AZURE_STORAGE_URL",
-      ]),
+      // Uploads sign in with the managed identity, so the container's address is
+      // all there is to configure.
+      envKeys: envKeysFor(["NEXT_PUBLIC_AZURE_STORAGE_URL"]),
       color: "#06b6d4",
       status: "operational",
     },
@@ -171,10 +161,10 @@ export function getInfraMetrics(): InfraMetrics {
       id: "github",
       name: "GitHub Actions CI/CD",
       category: "cicd",
-      tier: "Build · Test · Zipdeploy",
+      tier: "Build · Zip deploy",
       endpoint: "https://github.com/sauravraghuvanshi/portfolio/actions",
       notes:
-        "Runs lint, build, then publishes a standalone zip and verifies the live site.",
+        "Builds without any Azure access, then publishes the standalone zip with a short-lived token (OIDC).",
       // NEXT_PUBLIC_BUILD_* are build-time inlined and never present in the runtime
       // process.env, so the dynamic present() helper always reported ✗ here even
       // though CI stamped the bundle. Derive presence from the values captured via
@@ -192,7 +182,7 @@ export function getInfraMetrics(): InfraMetrics {
       category: "auth",
       tier: "Credentials · JWT sessions",
       notes:
-        "Single-user admin (env-based credentials). Brute-force protection + middleware guards.",
+        "Single-user admin. Sessions last 12 hours and end when the password changes. Every page and route checks the session.",
       envKeys: envKeysFor([
         "AUTH_SECRET",
         "ADMIN_USERNAME",

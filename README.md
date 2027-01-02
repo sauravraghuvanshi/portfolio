@@ -125,18 +125,18 @@ The dashboard reports every content type from a single source of truth — total
 | **UI** | React 19 · Tailwind CSS v4 (CSS-first `@theme` tokens) · Framer Motion · Lucide icons |
 | **Content** | MDX (`next-mdx-remote`, `gray-matter`, `remark-gfm`) + JSON, validated with Zod |
 | **AI** | Vercel AI SDK v6 · Azure AI Foundry agent (RAG vector store, Web Search, Microsoft Learn MCP) · Azure OpenAI for image generation |
-| **Auth** | NextAuth v5 — credentials provider, JWT sessions, middleware-protected routes |
-| **Hosting** | Azure App Service (B1, Linux, Node 20 LTS) |
+| **Auth** | NextAuth v5 — credentials provider, 12-hour JWT sessions that end when the password changes |
+| **Hosting** | Azure App Service (B1, Linux, Node 24 LTS) |
 | **Storage** | Azure Blob Storage for uploaded media |
 | **Analytics** | First-party page-view counter (no cookies, no third party) · Azure Application Insights hooks, optional |
-| **CI/CD** | GitHub Actions → standalone zip → Kudu ZipDeploy |
+| **CI/CD** | GitHub Actions → standalone zip → Kudu ZipDeploy, signed in with OIDC |
 | **Quality** | Playwright E2E · ESLint · `tsc --noEmit` |
 
 ---
 
 ## Run it locally
 
-**Prerequisites:** Node.js 20+ and npm.
+**Prerequisites:** Node.js 22 or newer, and npm.
 
 ```bash
 git clone https://github.com/sauravraghuvanshi/portfolio.git
@@ -158,32 +158,26 @@ Open <http://localhost:3000>.
 | `ADMIN_USERNAME` / `ADMIN_PASSWORD` | `/admin` sign-in | Choose your own |
 | `AUTH_SECRET` | NextAuth session signing | `openssl rand -base64 32` |
 | `AUTH_TRUST_HOST` | Auth behind a proxy | `true` in production |
-| `AZURE_OPENAI_ENDPOINT` / `AZURE_OPENAI_API_KEY` | Chatbot, advisor, admin tools | From your Azure AI Foundry resource |
-| `AZURE_OPENAI_DEPLOYMENT` | Chatbot, advisor, admin tools | Your chat model deployment name |
-| `AZURE_FOUNDRY_PROJECT_ENDPOINT` / `AZURE_FOUNDRY_AGENT_NAME` | Agent-backed features | Foundry project + agent |
+| `AZURE_FOUNDRY_PROJECT_ENDPOINT` / `AZURE_FOUNDRY_AGENT_NAME` | Chatbot, advisor, admin tools | Foundry project + agent |
 | `AI_WRITER_MODEL` | Optional | Model deployment for the admin tools. Defaults to `gpt-6.3-astra` |
 | `AZURE_SUBSCRIPTION_ID` | Optional, local only | Picks the right Azure CLI account when several are signed in |
-| `AZURE_OPENAI_IMAGE_*` | Illustrations | Separate account — `gpt-image-2` is region-limited |
-| `AZURE_STORAGE_CONNECTION_STRING` | Image upload | Storage account connection string |
-| `AZURE_STORAGE_CONTAINER_NAME` | Image upload | e.g. `blog-images` |
-| `NEXT_PUBLIC_AZURE_STORAGE_URL` | Rendering uploaded images | Public container URL (inlined at build time) |
+| `AZURE_OPENAI_IMAGE_ENDPOINT` / `AZURE_OPENAI_IMAGE_DEPLOYMENT` | Illustrations | Separate account — `gpt-image-2` is region-limited |
+| `NEXT_PUBLIC_AZURE_STORAGE_URL` | Uploading and showing images | Public container URL (inlined at build time) |
 | `NEXT_PUBLIC_APPINSIGHTS_CONNECTION_STRING` | Telemetry | Optional |
-| `KUDU_USER` / `KUDU_PASS` | Pulling live admin content locally | Optional — skipped silently if unset |
 
-[`.env.example`](.env.example) ships the core set with inline comments; the Foundry and image-generation variables above are additional and only needed if you wire up those features.
+There are no Azure keys in this list. Locally the app signs in with your `az login`, in production with its managed identity, and both need the roles from [step 2](#2-configure-the-app). [`.env.example`](.env.example) has the same settings with comments.
 
 ### Useful scripts
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Dev server (first pulls live admin content if Kudu creds are set) |
+| `npm run dev` | Dev server (first pulls live admin content if you are signed in with `az login`) |
 | `npm run build` | Production build → `.next/standalone/` |
 | `npm run lint` | ESLint |
 | `npm run test:e2e` | Playwright end-to-end tests |
 | `npm run verify:local` | Boots the app and smoke-tests every key route |
 | `npm run verify:live` | Smoke-tests the deployed site |
 | `npm run watch:deploy` | Follows the GitHub Actions deploy to completion |
-| `npm run build-rag` | Rebuilds the AI assistant's retrieval index |
 | `node scripts/capture-screenshots.mjs` | Regenerates the screenshots used in this README |
 
 ---
@@ -202,17 +196,18 @@ az appservice plan create --name asp-my-portfolio \
 
 az webapp create --name my-portfolio \
   --resource-group rg-my-portfolio --plan asp-my-portfolio \
-  --runtime "NODE:20-lts"
+  --runtime "NODE:24-lts" --https-only true
 ```
 
 Optional, for image uploads:
 
 ```bash
 az storage account create --name myportfoliomedia \
-  --resource-group rg-my-portfolio --sku Standard_LRS
+  --resource-group rg-my-portfolio --sku Standard_LRS \
+  --allow-blob-public-access true --allow-shared-key-access false
 
-az storage container create --name blog-images \
-  --account-name myportfoliomedia --public-access blob
+az storage container-rm create --name blog-images \
+  --storage-account myportfoliomedia --public-access blob
 ```
 
 Optional, for the AI features: create an **Azure AI Foundry** resource, deploy a chat model plus a `text-embedding-3-small` embedding model, and create an agent. Illustrations use `gpt-image-2`, which is only available in certain regions — it usually needs its own Azure OpenAI account.
@@ -227,34 +222,54 @@ az webapp config appsettings set --name my-portfolio --resource-group rg-my-port
   AUTH_TRUST_HOST=true \
   AUTH_SECRET="<openssl rand -base64 32>" \
   ADMIN_USERNAME="<your-username>" \
-  ADMIN_PASSWORD="<a-strong-password>"
+  ADMIN_PASSWORD="<openssl rand -base64 24>"
 ```
 
 > `SCM_DO_BUILD_DURING_DEPLOYMENT=false` matters — the pipeline ships a pre-built artifact, so Azure must not try to rebuild it. `AUTH_URL` is required for NextAuth callback resolution.
 
-Add your Azure OpenAI and Storage settings the same way. In production the app prefers **managed identity** over API keys: enable a system-assigned identity on the App Service and grant it the **Cognitive Services User** role on your AI resource.
+Add your Foundry and Storage settings the same way. The app signs in to Azure with its own identity instead of keys:
+
+```bash
+az webapp identity assign --name my-portfolio --resource-group rg-my-portfolio
+```
+
+Give that identity these roles, and give them to yourself if you want the same features locally:
+
+| Role | On |
+|---|---|
+| Cognitive Services User, Azure AI Developer | Your AI Foundry resource |
+| Cognitive Services OpenAI User | Your image generation resource |
+| Storage Blob Data Contributor | The `blog-images` container |
 
 ### 3. Point the pipeline at your resources
 
-Fork the repo, then edit [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) — three values are hardcoded to the original deployment and must be changed:
+Fork the repo, then change the two values under `env:` at the top of [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml): `APP_NAME` and `STORAGE_URL`.
 
-| Setting | Change |
-|---|---|
-| `KUDU_BASE=` | `saurav-portfolio.scm.azurewebsites.net` → your app's SCM host |
-| `NEXT_PUBLIC_AZURE_STORAGE_URL:` | `sauravportfoliomedia.blob.core.windows.net` → your storage account |
-| The ZipDeploy `curl` URL | `saurav-portfolio.scm.azurewebsites.net` → your app's SCM host |
+### 4. Let GitHub deploy without a password
 
-### 4. Add the deployment secrets
-
-Fetch the ZipDeploy credentials:
+Create an identity for the pipeline that only your `main` branch can use:
 
 ```bash
-az webapp deployment list-publishing-profiles \
-  --name my-portfolio --resource-group rg-my-portfolio \
-  --query "[?publishMethod=='ZipDeploy'].[userName,userPWD]" -o tsv
+az identity create --name id-my-portfolio-deploy --resource-group rg-my-portfolio
+
+az identity federated-credential create --name github-main \
+  --identity-name id-my-portfolio-deploy --resource-group rg-my-portfolio \
+  --issuer https://token.actions.githubusercontent.com \
+  --subject repo:<owner>/<repo>:ref:refs/heads/main \
+  --audiences api://AzureADTokenExchange
 ```
 
-Add them to your fork under **Settings → Secrets and variables → Actions** as `AZURE_DEPLOY_USER` and `AZURE_DEPLOY_PASSWORD`.
+Give it the **Website Contributor** role on your web app. Then add three values under **Settings → Secrets and variables → Actions**: `AZURE_CLIENT_ID` (the identity's client ID), `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID`.
+
+Finally, turn off password-based deployment:
+
+```bash
+for site in scm ftp; do
+  az resource update --name $site --resource-group rg-my-portfolio \
+    --namespace Microsoft.Web --parent sites/my-portfolio \
+    --resource-type basicPublishingCredentialsPolicies --set properties.allow=false
+done
+```
 
 ### 5. Ship
 
@@ -262,9 +277,9 @@ Add them to your fork under **Settings → Secrets and variables → Actions** a
 git push origin main
 ```
 
-GitHub Actions installs dependencies, builds the standalone bundle, zips it and ZipDeploys it; the App Service restarts on its own. A full deploy takes about three minutes. Follow it with `npm run watch:deploy`, then confirm with `npm run verify:live`.
+GitHub Actions installs dependencies, builds the standalone bundle, zips it and ZipDeploys it; the App Service restarts on its own. A full deploy takes about four minutes. Follow it with `npm run watch:deploy`, then confirm with `npm run verify:live`.
 
-> **If the deploy returns 401**, SCM basic authentication is disabled on the App Service. Re-enable it under *Configuration → General settings → SCM Basic Auth Publishing Credentials*.
+> **If the deploy returns 401 or 403**, the pipeline's identity is missing the role on your web app, or the `--subject` above doesn't match your repository and branch.
 
 ### 6. Make it yours
 
@@ -294,9 +309,11 @@ Content is validated with Zod at every boundary, so a malformed entry fails loud
 - Standalone output keeps the deploy artifact around 30 MB
 - `next/font` for zero-CLS text; `next/image` with AVIF/WebP, blur placeholders and lazy loading
 - Content Security Policy, HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy` set in `next.config.ts`
-- Admin routes protected by middleware; login throttled with exponential backoff after repeated failures
-- Every admin API input validated with Zod before it touches the filesystem; AI endpoints rate-limited per IP
-- Managed identity in production — no AI credentials in code or environment
+- Every admin page and API route checks the session itself; five wrong passwords block that address for 15 minutes
+- Every admin API input validated with Zod before it touches the filesystem; AI endpoints limited per visitor and per day
+- No Azure keys or connection strings: managed identity in production, OIDC for deployments
+- Articles are rendered from an allow-list of tags, so pasted or generated text can't carry scripts
+- Dependabot, CodeQL and secret scanning watch the repo — to report a problem, see [SECURITY.md](SECURITY.md)
 - Production builds emit no `console.log` output
 - Semantic HTML, keyboard navigable, ARIA-labelled, skip-to-content link, honours `prefers-reduced-motion`
 
