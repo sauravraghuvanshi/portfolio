@@ -7,6 +7,7 @@ import {
   FileBarChart,
   Link2,
   ShieldCheck,
+  ExternalLink,
 } from "lucide-react";
 import { getAnalyticsMetrics, WINDOW_DAYS } from "@/lib/admin-analytics";
 import { StatCard } from "@/components/admin/ui/StatCard";
@@ -40,21 +41,35 @@ function formatDay(iso: string): string {
 export default async function AnalyticsPage() {
   await requireAdmin();
   const a = getAnalyticsMetrics();
+  const dashboard = process.env.APPINSIGHTS_DASHBOARD_URL;
 
   return (
     <div className="space-y-8">
       {/* Hero */}
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-brand-400">
-          Traffic
-        </p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-white">
-          Analytics
-        </h1>
-        <p className="mt-1 text-sm text-slate-400">
-          First-party page views. No cookies, no third-party trackers, no raw IP
-          addresses stored.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand-400">
+            Traffic
+          </p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-white">
+            Analytics
+          </h1>
+          <p className="mt-1 text-sm text-slate-400">
+            First-party page views. No cookies, no third-party trackers, no raw IP
+            addresses stored.
+          </p>
+        </div>
+        {dashboard && (
+          <a
+            href={dashboard}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-surface-dark px-3 py-2 text-sm text-slate-300 transition hover:bg-slate-800"
+          >
+            Locations, load times and errors
+            <ExternalLink className="h-4 w-4" />
+          </a>
+        )}
       </div>
 
       {!a.hasData ? (

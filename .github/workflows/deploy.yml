@@ -85,6 +85,8 @@ jobs:
       - name: Build
         env:
           NEXT_PUBLIC_AZURE_STORAGE_URL: ${{ env.STORAGE_URL }}
+          # A repository variable, so that forks don't report to this site's resource.
+          NEXT_PUBLIC_APPINSIGHTS_CONNECTION_STRING: ${{ vars.APPINSIGHTS_CONNECTION_STRING }}
           # Build provenance for /admin/infra. These GitHub context values exist
           # ONLY here in the runner — the App Service container never sees GITHUB_SHA
           # at runtime — so inlining them as NEXT_PUBLIC_* at build time is the only

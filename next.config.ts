@@ -47,7 +47,7 @@ const nextConfig: NextConfig = {
             "style-src 'self' 'unsafe-inline'",
             "img-src 'self' data: blob: https://img.youtube.com https://sauravportfoliomedia.blob.core.windows.net https://i.ytimg.com",
             "font-src 'self'",
-            "connect-src 'self' https://sauravportfoliomedia.blob.core.windows.net https://*.applicationinsights.azure.com https://*.monitor.azure.com",
+            "connect-src 'self' https://sauravportfoliomedia.blob.core.windows.net https://*.applicationinsights.azure.com",
             "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com",
             "media-src 'self'",
             "worker-src 'self' blob:",

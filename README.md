@@ -103,7 +103,7 @@ A NextAuth-protected CMS at `/admin` with full create / edit / publish-or-draft 
 
 Because the admin writes to the App Service's persistent volume rather than the repo, **content changes go live immediately** — no build, no deploy. A CI step and the `npm run pull:live` script sync that content back into the repository so the two never drift.
 
-The dashboard reports every content type from a single source of truth — totals, drafts, featured items, a publishing timeline and recent activity — alongside an SEO audit, an infrastructure health view, and **built-in traffic analytics**: a first-party page-view counter with a 30-day trend, top pages and top referrers. No third-party script, no cookie, no raw IP stored — visitors are counted with a daily-rotating salted hash, so the numbers survive ad-blockers and need no consent banner.
+The dashboard reports every content type from a single source of truth — totals, drafts, featured items, a publishing timeline and recent activity — alongside an SEO audit, an infrastructure health view, and **built-in traffic analytics**: a first-party page-view counter with a 30-day trend, top pages and top referrers. No third-party script, no cookie, no raw IP stored — visitors are counted with a daily-rotating salted hash, so the numbers survive ad-blockers and need no consent banner. **Application Insights** adds what a counter can't see: visitor locations, load times and browser errors, also without cookies.
 
 ### 🧩 Everywhere else
 
@@ -128,7 +128,7 @@ The dashboard reports every content type from a single source of truth — total
 | **Auth** | NextAuth v5 — credentials provider, 12-hour JWT sessions that end when the password changes |
 | **Hosting** | Azure App Service (B1, Linux, Node 24 LTS) |
 | **Storage** | Azure Blob Storage for uploaded media |
-| **Analytics** | First-party page-view counter (no cookies, no third party) · Azure Application Insights hooks, optional |
+| **Analytics** | First-party page-view counter · Azure Application Insights for locations, load times and browser errors. Neither uses cookies |
 | **CI/CD** | GitHub Actions → standalone zip → Kudu ZipDeploy, signed in with OIDC |
 | **Quality** | Playwright E2E · ESLint · `tsc --noEmit` |
 
@@ -163,7 +163,8 @@ Open <http://localhost:3000>.
 | `AZURE_SUBSCRIPTION_ID` | Optional, local only | Picks the right Azure CLI account when several are signed in |
 | `AZURE_OPENAI_IMAGE_ENDPOINT` / `AZURE_OPENAI_IMAGE_DEPLOYMENT` | Illustrations | Separate account — `gpt-image-2` is region-limited |
 | `NEXT_PUBLIC_AZURE_STORAGE_URL` | Uploading and showing images | Public container URL (inlined at build time) |
-| `NEXT_PUBLIC_APPINSIGHTS_CONNECTION_STRING` | Telemetry | Optional |
+| `NEXT_PUBLIC_APPINSIGHTS_CONNECTION_STRING` | Telemetry | Optional. Leave it empty locally, or your own visits count (inlined at build time) |
+| `APPINSIGHTS_DASHBOARD_URL` | Optional | Adds a link to your Azure dashboard on the admin analytics page |
 
 There are no Azure keys in this list. Locally the app signs in with your `az login`, in production with its managed identity, and both need the roles from [step 2](#2-configure-the-app). [`.env.example`](.env.example) has the same settings with comments.
 
@@ -210,6 +211,16 @@ az storage container-rm create --name blog-images \
   --storage-account myportfoliomedia --public-access blob
 ```
 
+Optional, for telemetry. The daily quota keeps you inside the free 5 GB a month, even if someone floods your site:
+
+```bash
+az monitor log-analytics workspace create --name log-my-portfolio \
+  --resource-group rg-my-portfolio --quota 0.15
+
+az monitor app-insights component create --app appi-my-portfolio \
+  --resource-group rg-my-portfolio --location centralindia --workspace log-my-portfolio
+```
+
 Optional, for the AI features: create an **Azure AI Foundry** resource, deploy a chat model plus a `text-embedding-3-small` embedding model, and create an agent. Illustrations use `gpt-image-2`, which is only available in certain regions — it usually needs its own Azure OpenAI account.
 
 ### 2. Configure the app
@@ -243,7 +254,7 @@ Give that identity these roles, and give them to yourself if you want the same f
 
 ### 3. Point the pipeline at your resources
 
-Fork the repo, then change the two values under `env:` at the top of [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml): `APP_NAME` and `STORAGE_URL`.
+Fork the repo, then change the two values under `env:` at the top of [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml): `APP_NAME` and `STORAGE_URL`. For telemetry, add your Application Insights connection string as a repository variable named `APPINSIGHTS_CONNECTION_STRING`.
 
 ### 4. Let GitHub deploy without a password
 

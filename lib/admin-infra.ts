@@ -65,6 +65,7 @@ export function getInfraMetrics(): InfraMetrics {
   // services do — that path always rendered ✗ on a pipeline that clearly works.
   const buildCommit = process.env.NEXT_PUBLIC_BUILD_COMMIT ?? "";
   const buildBranch = process.env.NEXT_PUBLIC_BUILD_BRANCH ?? "";
+  const telemetryConnected = Boolean(process.env.NEXT_PUBLIC_APPINSIGHTS_CONNECTION_STRING);
 
   const services: InfraService[] = [
     {
@@ -142,20 +143,26 @@ export function getInfraMetrics(): InfraMetrics {
       name: "First-party Analytics",
       category: "monitoring",
       tier: "Persistent volume · privacy-preserving",
-      // Honest reframe. The Application Insights web SDK is bundled but DORMANT:
-      // NEXT_PUBLIC_APPINSIGHTS_CONNECTION_STRING was never set on the App Service,
-      // so initAppInsights() no-ops and zero telemetry was ever collected (see the
-      // header comment in lib/analytics-store.ts). The page-view telemetry that
-      // actually runs is first-party — a cookie-less, salted-hash counter on the
-      // persistent volume. Its Azure code path is gated on WEBSITE_SITE_NAME
-      // (Azure-injected), so that var's presence is the real "this is live" signal.
-      // The card used to check the App Insights connection string and claim
-      // "operational", which is the ✗-on-an-operational-service contradiction.
+      // Its Azure code path is gated on WEBSITE_SITE_NAME (Azure-injected), so that
+      // var's presence is the real "this is live" signal.
       notes:
-        "First-party page-view counter on the persistent volume (no cookies, no third party). The Application Insights SDK is bundled but dormant — its connection string was never set.",
+        "First-party page-view counter on the persistent volume (no cookies, no third party).",
       envKeys: envKeysFor(["WEBSITE_SITE_NAME"]),
       color: "#0ea5e9",
       status: "operational",
+    },
+    {
+      id: "appinsights",
+      name: "Application Insights",
+      category: "monitoring",
+      region: "Central India",
+      tier: "Browser SDK · daily cap",
+      endpoint: process.env.APPINSIGHTS_DASHBOARD_URL ?? null,
+      notes: "Visitor locations, load times and browser errors. No cookies, and nothing from the admin panel.",
+      // Inlined at build time, like the build values at the top of this function.
+      envKeys: [{ key: "NEXT_PUBLIC_APPINSIGHTS_CONNECTION_STRING", present: telemetryConnected }],
+      color: "#8b5cf6",
+      status: telemetryConnected ? "operational" : "missing",
     },
     {
       id: "github",

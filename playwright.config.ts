@@ -24,5 +24,10 @@ export default defineConfig({
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    // Made up, so e2e/telemetry.spec.ts can see what would be sent.
+    env: {
+      NEXT_PUBLIC_APPINSIGHTS_CONNECTION_STRING:
+        "InstrumentationKey=00000000-0000-0000-0000-000000000000;IngestionEndpoint=https://test.in.applicationinsights.azure.com/",
+    },
   },
 });

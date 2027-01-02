@@ -272,10 +272,10 @@
         "Client-side browser SDK (`@microsoft/applicationinsights-web`) — page views, client performance, and client-side exceptions; zero server overhead; initialized in a React component",
         "Both — comprehensive but adds complexity and doubles telemetry ingestion cost"
       ],
-      "decision": "Client-side Application Insights only, via `@microsoft/applicationinsights-web`. Initialized in `components/AppInsightsProvider.tsx` as a client component loaded in `app/layout.tsx`.",
+      "decision": "Client-side Application Insights only, via `@microsoft/applicationinsights-web`. Initialized in `components/AppInsightsProvider.tsx` as a client component loaded in `app/layout.tsx`. It loads after the page, sets no cookies, stores nothing on the visitor's device and skips the admin panel.",
       "rationale": "For a portfolio, client-side metrics (page views, Lighthouse-equivalent performance, user navigation) are the most valuable signals. Server-side SDK would add ~50MB memory and initialization latency to the cold start path on B1. Client-side captures the data that matters at zero server cost.",
-      "tradeoffs": "No server-side request tracing (cannot see API route latency in App Insights). Ad blockers will suppress client-side telemetry for some users. Cannot track server-side AI API call latency without adding the server SDK.",
-      "outcome": "Application Insights captures page views and navigation events with zero impact on server performance. The dashboard shows visitor geography, page popularity, and exception rates. Server memory footprint stays lean for the B1 tier.",
+      "tradeoffs": "No server-side request tracing (cannot see API route latency in App Insights). Ad blockers will suppress client-side telemetry for some users. Without cookies it counts page loads, not returning people, so the site's own counter stays for that. Cannot track server-side AI API call latency without adding the server SDK.",
+      "outcome": "Collecting since January 2027, with zero impact on server performance. The dashboard shows visitor geography, page popularity, load times and browser errors. A daily cap keeps it inside the free 5 GB a month. Server memory footprint stays lean for the B1 tier.",
       "tags": [
         "monitoring",
         "observability",

@@ -1,35 +1,71 @@
-"use client";
+import type { ApplicationInsights } from "@microsoft/applicationinsights-web";
 
-import { ApplicationInsights } from "@microsoft/applicationinsights-web";
+const connectionString = process.env.NEXT_PUBLIC_APPINSIGHTS_CONNECTION_STRING;
+const enabled = typeof window !== "undefined" && Boolean(connectionString) && !navigator.webdriver;
+const isAdmin = (path: string) => path.startsWith("/admin");
 
-let appInsights: ApplicationInsights | null = null;
+/** The library loads last, so this remembers what broke before it arrived. */
+const earlyErrors: unknown[] = [];
+function rememberError(event: ErrorEvent | PromiseRejectionEvent) {
+  if (!isAdmin(location.pathname)) earlyErrors.push("reason" in event ? event.reason : event.error);
+}
+if (enabled) {
+  window.addEventListener("error", rememberError);
+  window.addEventListener("unhandledrejection", rememberError);
+}
 
-export function initAppInsights() {
-  if (typeof window === "undefined") return;
-  if (appInsights) return;
+let client: Promise<ApplicationInsights> | undefined;
+let currentPath: string | undefined;
 
-  const connectionString = process.env.NEXT_PUBLIC_APPINSIGHTS_CONNECTION_STRING;
-  if (!connectionString) return;
-
-  appInsights = new ApplicationInsights({
+async function load() {
+  // The page comes first.
+  if (document.readyState !== "complete") {
+    await new Promise((resolve) => window.addEventListener("load", resolve, { once: true }));
+  }
+  const { ApplicationInsights } = await import("@microsoft/applicationinsights-web");
+  const insights = new ApplicationInsights({
     config: {
       connectionString,
-      enableAutoRouteTracking: false, // we handle route changes manually via usePathname
-      disableFetchTracking: false,
-      disableAjaxTracking: false,
-      enableCorsCorrelation: true,
-      enableRequestHeaderTracking: true,
-      enableResponseHeaderTracking: true,
+      // Nothing is stored on the visitor's device.
+      disableCookiesUsage: true,
+      isStorageUseDisabled: true,
+      enableSessionStorageBuffer: false,
+      // Requests can carry what a visitor typed, and Next.js sends one for every link in view.
+      disableAjaxTracking: true,
+      disableFetchTracking: true,
+      enableUnhandledPromiseRejectionTracking: true,
+      // By default, a file on Microsoft's CDN can change these settings.
+      extensionConfig: { AppInsightsCfgSyncPlugin: { cfgUrl: "" } },
     },
   });
+  insights.loadAppInsights();
+  insights.addTelemetryInitializer(() => !isAdmin(location.pathname));
 
-  appInsights.loadAppInsights();
+  window.removeEventListener("error", rememberError);
+  window.removeEventListener("unhandledrejection", rememberError);
+  for (const error of earlyErrors) {
+    insights.trackException({ exception: error instanceof Error ? error : new Error(String(error)) });
+  }
+  return insights;
 }
 
-export function trackPageView(name: string, uri: string) {
-  appInsights?.trackPageView({ name, uri });
-}
+/**
+ * Reports a page view to Application Insights, and from then on its load time and any browser errors.
+ * Skips the admin panel and automated browsers, and does nothing without a connection string.
+ */
+export async function trackPageView(path: string) {
+  // React calls effects twice in development.
+  if (!enabled || isAdmin(path) || path === currentPath) return;
+  const previousPath = currentPath;
+  currentPath = path;
+  // The visitor may have moved on by the time the library is ready.
+  const uri = location.href;
 
-export function trackEvent(name: string, properties?: Record<string, string>) {
-  appInsights?.trackEvent({ name }, properties);
+  client ??= load();
+  (await client).trackPageView(
+    previousPath === undefined
+      ? { name: path, uri }
+      : // Only the first page has a load time. Without the zero, the SDK would count from there.
+        { name: path, uri, refUri: location.origin + previousPath, properties: { duration: 0 } }
+  );
 }

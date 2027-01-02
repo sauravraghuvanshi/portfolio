@@ -2,9 +2,9 @@
  * First-party page-view counter backed by the same persistent volume the admin
  * content store uses.
  *
- * Why this exists at all: `NEXT_PUBLIC_APPINSIGHTS_CONNECTION_STRING` has never
- * been set on the App Service, so `initAppInsights()` always returned early and
- * zero telemetry was ever collected. Counting starts from the day this ships.
+ * Why this exists next to Application Insights: ad blockers stop that one, and
+ * without cookies it can't tell people apart. This counter does both. In return,
+ * Application Insights knows locations, load times and browser errors.
  *
  * Why a client beacon rather than a server-side hook: every public page sets
  * `export const revalidate = 60`, so server components do NOT run per visit —

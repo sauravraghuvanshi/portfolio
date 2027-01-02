@@ -211,14 +211,15 @@ const serviceGroups: ServiceGroup[] = [
         name: "Application Insights",
         tier: "Client-side SDK · Free tier",
         purpose:
-          "Monitors client-side performance, page views, and JavaScript errors. Loaded non-blocking after hydration so it never slows down the initial render.",
+          "Shows which pages people read, where they are, how fast pages load, and which JavaScript errors they hit. It loads after the page, so it never slows down the initial render.",
         cost: "$0 / month",
         details: [
           "SDK: @microsoft/applicationinsights-web (browser-only, no server SDK)",
-          "Captures: page views, performance marks, client-side exceptions",
+          "Captures: page views, country and city, load times, client-side exceptions",
+          "Privacy: no cookies, nothing stored on the device, IP addresses discarded after the location lookup",
           "Initialized via NEXT_PUBLIC_APPINSIGHTS_CONNECTION_STRING",
-          "Loaded as last child in app/layout.tsx — non-blocking",
-          "Free tier covers up to 5 GB/day ingestion — more than sufficient for a portfolio",
+          "Skips the admin panel",
+          "The first 5 GB a month are free, and a daily cap keeps the site below that",
         ],
         icon: <BarChart2 size={20} />,
         color: "orange",
@@ -280,7 +281,7 @@ const costRows = [
   { service: "Azure Blob Storage", tier: "Standard LRS, < 1 GB", cost: "~$0.01" },
   { service: "Azure AI Foundry", tier: "gpt-5.4 + gpt-4o, pay-per-token", cost: "Variable" },
   { service: "Azure OpenAI · Image Gen", tier: "gpt-image-2, pay-per-image", cost: "Variable" },
-  { service: "Application Insights", tier: "Free (< 5 GB/day)", cost: "$0.00" },
+  { service: "Application Insights", tier: "Free (< 5 GB/month)", cost: "$0.00" },
   { service: "GitHub Actions", tier: "Free tier", cost: "$0.00" },
   { service: "Azure Managed Identity", tier: "Free", cost: "$0.00" },
 ];
