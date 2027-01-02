@@ -22,7 +22,7 @@
       "decision": "Azure App Service B1 on Linux, Node 20 LTS, deployed via standalone zip.",
       "rationale": "App Service is the lowest-friction path: Managed Identity is available without configuration, zip-deploy is a single curl command, and Node 20 LTS runs the standalone build directly. Avoids Docker overhead (Container Apps) and function-per-route complexity (Static Web Apps). Dogfooding Azure is part of the portfolio's value proposition.",
       "tradeoffs": "No edge functions or global CDN for HTML (static assets are served from the process). No ISR webhook revalidation — using time-based revalidation instead. B1 tier has limited CPU burst compared to higher tiers.",
-      "outcome": "Running reliably since January 2026. ~3 minute git push to live deployment. ~$13/month. Zero container management overhead. Managed Identity to AI Foundry works with zero secrets in code.",
+      "outcome": "Running reliably since January 2026, now on Node 24 LTS. ~5 minute git push to live deployment. ~$13/month. Zero container management overhead. Managed Identity to AI Foundry works with zero secrets in code.",
       "tags": [
         "hosting",
         "azure",
@@ -57,7 +57,7 @@
         "deployment",
         "performance"
       ],
-      "publishStatus": "published"
+      "publishStatus": "draft"
     },
     {
       "id": "adr-003",
@@ -77,16 +77,16 @@
         "No auth, IP allowlist — not viable on a shared cloud IP"
       ],
       "decision": "NextAuth v5 beta with Credentials provider. Username and password stored in environment variables. JWT session strategy with brute-force protection.",
-      "rationale": "Single-user admin with no need for social login. Credentials from env vars means zero database and zero OAuth app registration. NextAuth handles CSRF, session lifecycle, and middleware integration. Brute-force protection (in-memory lockout with exponential backoff) covers the main attack vector.",
-      "tradeoffs": "NextAuth v5 is still in beta — some APIs changed between beta versions. JWT sessions are stateless (cannot revoke individual sessions server-side without adding a denylist). Password rotation requires an env var update and redeployment.",
-      "outcome": "Admin panel has been in production since January 2026 with zero authentication incidents. Brute-force protection has blocked several automated scan attempts (visible in Application Insights).",
+      "rationale": "Single-user admin with no need for social login. Credentials from env vars means zero database and zero OAuth app registration. NextAuth handles CSRF, session lifecycle, and middleware integration. A limit of five sign-in attempts per address every 15 minutes covers the main attack vector.",
+      "tradeoffs": "NextAuth v5 is still in beta — some APIs changed between beta versions. JWT sessions are stateless (cannot revoke individual sessions server-side without adding a denylist). Changing the password means updating an env var, which restarts the app and signs everyone out.",
+      "outcome": "Admin panel has been in production since January 2026. Tightened in January 2027: sessions last 12 hours, sign-ins and wrong passwords are logged, and each admin page and API route checks the session itself.",
       "tags": [
         "auth",
         "security",
         "nextauth",
         "admin"
       ],
-      "publishStatus": "published"
+      "publishStatus": "draft"
     },
     {
       "id": "adr-004",
@@ -112,7 +112,7 @@
         "design-system",
         "frontend"
       ],
-      "publishStatus": "published"
+      "publishStatus": "draft"
     },
     {
       "id": "adr-005",
@@ -159,7 +159,7 @@
         "Custom pipeline: Azure OpenAI embeddings + Postgres pgvector — cheaper but requires a managed Postgres instance",
         "AI Foundry file_search — managed vector store, embeddings handled automatically, included with AI Foundry, no separate service needed"
       ],
-      "decision": "AI Foundry `file_search` with `text-embedding-3-small`. Portfolio content is extracted to `content/portfolio-rag.json`, uploaded to a Foundry vector store, and the agent is pointed at it. The admin panel triggers reindex via `/api/admin/reindex`.",
+      "decision": "AI Foundry `file_search` with `text-embedding-3-small`. Published portfolio content is uploaded to a Foundry vector store, and the agent is pointed at it. The admin panel triggers reindex via `/api/admin/reindex`.",
       "rationale": "file_search requires zero additional Azure services — no Azure AI Search, no separate database. The managed embedding model (`text-embedding-3-small`) is provisioned automatically. Reindex is a single API call. For a portfolio-scale content corpus (~50 documents), this is the correct cost-optimized choice.",
       "tradeoffs": "Less control over chunking strategy and retrieval parameters compared to Azure AI Search. Cannot do hybrid search (keyword + vector) without switching to Azure AI Search. Vector store is coupled to the Foundry project.",
       "outcome": "Zero additional Azure services for RAG. Reindex completes in ~10 seconds. Chatbot accurately retrieves and cites portfolio content. Monthly cost for embeddings is negligible at portfolio query volumes.",
@@ -189,7 +189,7 @@
         "Cloudinary or similar image CDN — automatic resizing, but adds a third-party dependency and cost"
       ],
       "decision": "Azure Blob Storage (`sauravportfoliomedia` storage account, `blog-images` container, Hot LRS) with public anonymous blob access. Upload via `@azure/storage-blob` SDK in the admin API route.",
-      "rationale": "Keeps the git repo clean. Images are served directly from Azure Blob Storage's public endpoint without proxying through the Next.js server. Managed Identity can authenticate the upload API without connection strings in production. LRS Hot tier is the lowest-cost option appropriate for a portfolio.",
+      "rationale": "Keeps the git repo clean. Images are served directly from Azure Blob Storage's public endpoint without proxying through the Next.js server. Managed Identity authenticates the upload API, so there is no connection string, and the storage account refuses keys. LRS Hot tier is the lowest-cost option appropriate for a portfolio.",
       "tradeoffs": "Images are not automatically resized or converted to AVIF/WebP — the app uses `next/image` for optimization at render time, which adds server-side CPU for image optimization on the B1 tier. Public blob access means no per-image authentication.",
       "outcome": "Git repo stays lean (~30MB deploy zip). Upload latency from admin panel is ~1-2 seconds for typical cover images. Zero CDN cost beyond standard Blob Storage egress (~$0.02/GB in Central India region).",
       "tags": [
@@ -216,10 +216,10 @@
         "GitHub Actions — co-located with the source code, free minutes for public repos, direct integration with GitHub repository",
         "Manual deployment via Azure CLI — simple but error-prone and not automated"
       ],
-      "decision": "GitHub Actions with a single `deploy.yml` workflow: lint → build → zip `.next/standalone/` → Kudu zip-deploy → smoke-test live routes.",
-      "rationale": "The pipeline definition lives alongside the code in `.github/workflows/`. GitHub Actions has generous free minutes. Secrets (`AZURE_DEPLOY_USER`, `AZURE_DEPLOY_PASSWORD`) are stored in GitHub repository secrets. The workflow also runs post-deploy smoke tests using curl to verify live routes return 200.",
+      "decision": "GitHub Actions with a single `deploy.yml` workflow: fetch published articles → build → zip `.next/standalone/` → Kudu zip-deploy → smoke-test the live site.",
+      "rationale": "The pipeline definition lives alongside the code in `.github/workflows/`. GitHub Actions has generous free minutes. The workflow signs in to Azure with a short-lived token (OIDC), so no deploy password is stored, and the job that installs npm packages has no access to Azure. After each release it waits for the new build, checks that every public page loads, and confirms that the admin panel is locked.",
       "tradeoffs": "GitHub Actions build runners are Ubuntu (not Windows), requiring `NEXT_TURBOPACK=0` to avoid a Windows-specific Turbopack ENOENT bug during local dev. Cannot use Azure DevOps environments or approval gates without additional configuration.",
-      "outcome": "Every `git push origin main` triggers a full build and deploy. Deploy completes in ~3 minutes. Post-deploy smoke tests catch broken routes before the user notices. Zero manual deployment steps since January 2026.",
+      "outcome": "Every `git push origin main` triggers a full build and deploy. Live in ~5 minutes. Post-deploy smoke tests catch broken routes before the user notices. Zero manual deployment steps since January 2026.",
       "tags": [
         "ci-cd",
         "github-actions",
@@ -244,9 +244,9 @@
         "Azure Key Vault — store API keys in Key Vault, fetch at startup; adds Key Vault dependency and startup latency"
       ],
       "decision": "System-assigned Managed Identity on App Service with `Cognitive Services User` + `Azure AI Developer` RBAC roles on the AI Foundry resource. `ManagedIdentityCredential` from `@azure/identity` on production (detected via `WEBSITE_SITE_NAME` env var). `AzureCliCredential` on local dev (requires `az login`).",
-      "rationale": "Zero secrets in code or environment variables for production. Token rotation is automatic — no key rotation ceremonies. This is the Microsoft-recommended pattern for Azure-to-Azure authentication and directly demonstrates the principle in a portfolio for a Solution Architect.",
+      "rationale": "Zero Azure keys in code or environment variables. Token rotation is automatic — no key rotation ceremonies. This is the Microsoft-recommended pattern for Azure-to-Azure authentication and directly demonstrates the principle in a portfolio for a Solution Architect.",
       "tradeoffs": "Local development requires `az login` with the correct tenant. If the managed identity loses its role assignment, the app fails silently on cold start. `AzureCliCredential` requires Azure CLI installed locally.",
-      "outcome": "Zero API keys in the App Service configuration for AI authentication. Token refresh is transparent. The approach has been a talking point in customer conversations — demonstrating it live on the portfolio site.",
+      "outcome": "Zero Azure keys in the App Service configuration. The same identity covers AI, image generation and uploads, and those services refuse keys. Token refresh is transparent. The approach has been a talking point in customer conversations — demonstrating it live on the portfolio site.",
       "tags": [
         "security",
         "managed-identity",
@@ -311,7 +311,7 @@
         "security",
         "reliability"
       ],
-      "publishStatus": "published"
+      "publishStatus": "draft"
     },
     {
       "id": "adr-012",
@@ -339,7 +339,7 @@
         "data-pipeline",
         "reliability"
       ],
-      "publishStatus": "published"
+      "publishStatus": "draft"
     }
   ]
 }

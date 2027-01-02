@@ -8,7 +8,7 @@
       "AI Architecture Advisor — turns a workload description into a Well-Architected scorecard with Microsoft Learn citations, exported as an ADR",
       "RAG chatbot grounded on portfolio content using gpt-5.4 + file_search vector store + Microsoft Learn MCP tool",
       "Zero API keys in production — Managed Identity with Cognitive Services User + Azure AI Developer RBAC",
-      "~3 minute git push to live via GitHub Actions standalone zip deploy + automated smoke tests across 13 routes"
+      "~5 minute git push to live via GitHub Actions standalone zip deploy + automated smoke tests across 13 routes"
     ],
     "tags": [
       "Next.js",
