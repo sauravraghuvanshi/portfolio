@@ -303,7 +303,7 @@ const SITE_FILES = [
 ];
 
 /** A few at a time: the server that answers is the one that asks. */
-async function inTurns<T, R>(items: T[], work: (item: T) => Promise<R>, atOnce = 4): Promise<R[]> {
+async function inTurns<T, R>(items: T[], work: (item: T) => Promise<R>, atOnce = 2): Promise<R[]> {
   const results: R[] = [];
   let next = 0;
   await Promise.all(

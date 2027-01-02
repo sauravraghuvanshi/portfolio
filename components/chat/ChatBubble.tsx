@@ -35,28 +35,22 @@ export default function ChatBubble() {
     experimental_throttle: 50,
   });
 
-  // Hide on admin pages
-  if (pathname.startsWith("/admin")) return null;
-
   const isLoading = status === "streaming" || status === "submitted";
   const showSpinner = status === "submitted";
   const userMessageCount = messages.filter((m) => m.role === "user").length;
   const limitReached = userMessageCount >= MAX_USER_MESSAGES;
 
   // Auto-scroll to bottom when messages change
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
   // Focus input when panel opens
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   useEffect(() => {
     if (isOpen) inputRef.current?.focus();
   }, [isOpen]);
 
   // Escape key closes panel
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape" && isOpen) setIsOpen(false);
@@ -64,6 +58,9 @@ export default function ChatBubble() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen]);
+
+  // Hide on admin pages
+  if (pathname.startsWith("/admin")) return null;
 
   function handleSend(text: string) {
     if (!text.trim() || isLoading || limitReached) return;

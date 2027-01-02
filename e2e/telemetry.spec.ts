@@ -80,8 +80,12 @@ test("browser errors are reported, but not from the admin panel", async ({ page,
   await expect.poll(() => errors(reported)).toContain("broken for a visitor");
 
   reported.length = 0;
+  const crashes: string[] = [];
+  page.on("pageerror", (error) => crashes.push(error.message));
   await page.evaluate(() => (window as unknown as { next: { router: { push(path: string): void } } }).next.router.push("/admin/login"));
   await page.waitForURL("/admin/login");
+  await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible();
+  expect(crashes, "moving from the site to the admin panel").toEqual([]);
   await breakPage(page, "broken for the owner");
   await page.waitForTimeout(500);
   await send(page);

@@ -1,10 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getCaseStudy, getAllCaseStudies } from "@/lib/content";
-import { compileMDX } from "next-mdx-remote/rsc";
-import remarkGfm from "remark-gfm";
-import { sharedMDXComponents } from "@/lib/mdx-components";
-import { remarkOneHeadline, remarkSafeTags } from "@/lib/safe-markup";
+import { renderArticle } from "@/lib/mdx";
 import { describePage } from "@/lib/page-metadata";
 import { ArrowLeft, ArrowRight, Clock, User, Building2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -44,16 +41,7 @@ export default async function CaseStudyPage({ params }: CaseStudyPageProps) {
 
   let content;
   try {
-    ({ content } = await compileMDX({
-      source: caseStudy.content,
-      options: {
-        parseFrontmatter: false,
-        mdxOptions: {
-          remarkPlugins: [remarkGfm, remarkSafeTags, remarkOneHeadline],
-        },
-      },
-      components: sharedMDXComponents,
-    }));
+    content = await renderArticle(caseStudy.content);
   } catch (err) {
     console.error("MDX compilation error:", err);
     content = <p className="text-red-500">Error rendering content. The markdown may contain invalid syntax.</p>;

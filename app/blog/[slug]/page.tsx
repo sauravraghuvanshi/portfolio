@@ -2,10 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import ImageWithShimmer from "@/components/ui/ImageWithShimmer";
 import { getBlogPost, getAllBlogPosts } from "@/lib/content";
-import { compileMDX } from "next-mdx-remote/rsc";
-import remarkGfm from "remark-gfm";
-import { sharedMDXComponents } from "@/lib/mdx-components";
-import { remarkOneHeadline, remarkSafeTags } from "@/lib/safe-markup";
+import { renderArticle } from "@/lib/mdx";
 import { describePage } from "@/lib/page-metadata";
 import { ArrowLeft, ArrowRight, Calendar, Clock, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -62,14 +59,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
   let content;
   try {
-    ({ content } = await compileMDX({
-      source: post.content,
-      options: {
-        parseFrontmatter: false,
-        mdxOptions: { remarkPlugins: [remarkGfm, remarkSafeTags, remarkOneHeadline] },
-      },
-      components: sharedMDXComponents,
-    }));
+    content = await renderArticle(post.content);
   } catch (err) {
     console.error("MDX compilation error:", err);
     content = <p className="text-red-500">Error rendering content. The markdown may contain invalid syntax.</p>;
