@@ -162,7 +162,7 @@
       "decision": "AI Foundry `file_search` with `text-embedding-3-small`. Published portfolio content is uploaded to a Foundry vector store, and the agent is pointed at it. The admin panel triggers reindex via `/api/admin/reindex`.",
       "rationale": "file_search requires zero additional Azure services — no Azure AI Search, no separate database. The managed embedding model (`text-embedding-3-small`) is provisioned automatically. Reindex is a single API call. For a portfolio-scale content corpus (~50 documents), this is the correct cost-optimized choice.",
       "tradeoffs": "Less control over chunking strategy and retrieval parameters compared to Azure AI Search. Cannot do hybrid search (keyword + vector) without switching to Azure AI Search. Vector store is coupled to the Foundry project.",
-      "outcome": "Zero additional Azure services for RAG. Reindex completes in ~10 seconds. Chatbot accurately retrieves and cites portfolio content. Monthly cost for embeddings is negligible at portfolio query volumes.",
+      "outcome": "Zero additional Azure services for RAG. Reindex completes in under two minutes. Chatbot accurately retrieves and cites portfolio content. Monthly cost for embeddings is negligible at portfolio query volumes.",
       "tags": [
         "rag",
         "ai",

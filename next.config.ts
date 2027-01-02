@@ -25,7 +25,10 @@ const nextConfig: NextConfig = {
     // Resized copies share the disk with the site's content, so they get a ceiling.
     maximumDiskCacheSize: 500 * 1024 * 1024,
   },
+  // Otherwise every `next dev` writes an AGENTS.md into the repo.
+  agentRules: false,
   experimental: {
+    agentUpgrade: false,
     optimizePackageImports: ["lucide-react", "framer-motion"],
   },
   turbopack: {
