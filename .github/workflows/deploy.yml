@@ -10,6 +10,9 @@ env:
   APP_NAME: saurav-portfolio
   STORAGE_URL: https://sauravportfoliomedia.blob.core.windows.net/blog-images
 
+# One release at a time, so that the last job checks its own build.
+concurrency: ${{ github.event_name == 'pull_request' && github.ref || 'live-site' }}
+
 # Each job gets only what it needs. The build runs code from npm packages, so it has no way into Azure.
 permissions:
   contents: read
@@ -109,10 +112,17 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       id-token: write
+    outputs:
+      build-id: ${{ steps.build.outputs.id }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: site
+
+      - id: build
+        run: |
+          id=$(unzip -p site.zip .next/BUILD_ID)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
       # Anyone can download the artifact, and Next.js writes its per-build keys into it. The live site gets its own.
       - name: Replace the build's internal keys
@@ -148,3 +158,17 @@ jobs:
             cat response.txt
             exit 1
           fi
+
+  verify:
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the live site
+        env:
+          BUILD_ID: ${{ needs.deploy.outputs.build-id }}
+        run: npm run verify:live

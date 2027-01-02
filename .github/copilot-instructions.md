@@ -95,11 +95,11 @@ npm run ship                    # lint → verify:local → push prompt → watc
 # Or run phases individually:
 npm run verify:local            # spawns `npm run dev`, smoke-tests key routes, kills dev
 npm run watch:deploy            # polls deploy.yml via GitHub API until completed (exits non-zero on failure)
-npm run verify:live             # smoke-tests https://saurav-portfolio.azurewebsites.net
+npm run verify:live             # smoke-tests https://saurav-portfolio.azurewebsites.net (deploy.yml also runs it)
 npm run verify:deploy           # runs verify:local + watch:deploy + verify:live
 ```
 
-Smoke routes (default): `/`, `/blog`, `/projects`, `/events`, `/talks`, `/community`, `/resume`, `/social`, `/case-studies`, `/sitemap.xml`, `/robots.txt`, `/feed.xml`. Override with `ROUTES=a,b,c`.
+Smoke routes (default): `/`, `/blog`, `/projects`, `/events`, `/talks`, `/community`, `/resume`, `/social`, `/case-studies`, `/architecture`, `/decisions`, `/tech-radar`, `/advisor`, `/sitemap.xml`, `/robots.txt`, `/feed.xml`. `verify:live` also checks that `/admin` is locked. Override with `ROUTES=a,b,c`.
 
 Any failure → fix → re-run → only then confirm to the user.
 

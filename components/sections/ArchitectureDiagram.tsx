@@ -242,7 +242,7 @@ const serviceGroups: ServiceGroup[] = [
           "Build: npm ci → npm run build → zip .next/standalone/, in a job without Azure access",
           "Deploy: Kudu /api/zipdeploy with a short-lived token from GitHub OIDC, no stored password",
           "SCM_DO_BUILD_DURING_DEPLOYMENT=false — deploys pre-built artifacts",
-          "Post-deploy: npm run verify:live smoke-tests all 13 public routes",
+          "Post-deploy: npm run verify:live checks all 13 public pages, and that the admin panel is locked",
           "Every action is pinned to an exact commit; Dependabot and CodeQL watch the repo",
         ],
         icon: <GitBranch size={20} />,
@@ -538,7 +538,7 @@ export default function ArchitectureDiagram() {
                 { label: "7 Azure services", icon: <Zap size={14} /> },
                 { label: "~$13 / month running cost", icon: <DollarSign size={14} /> },
                 { label: "Managed Identity — zero API keys", icon: <Shield size={14} /> },
-                { label: "~3 min deploy on git push", icon: <RefreshCw size={14} /> },
+                { label: "~5 min deploy on git push", icon: <RefreshCw size={14} /> },
               ].map(({ label, icon }) => (
                 <motion.span
                   key={label}
@@ -753,7 +753,7 @@ export default function ArchitectureDiagram() {
               <code className="text-xs font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded">
                 git push
               </code>{" "}
-              to live in roughly 3 minutes.
+              to live in roughly 5 minutes.
             </motion.p>
           </motion.div>
 

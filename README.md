@@ -176,7 +176,7 @@ There are no Azure keys in this list. Locally the app signs in with your `az log
 | `npm run lint` | ESLint |
 | `npm run test:e2e` | Playwright end-to-end tests |
 | `npm run verify:local` | Boots the app and smoke-tests every key route |
-| `npm run verify:live` | Smoke-tests the deployed site |
+| `npm run verify:live` | Smoke-tests the deployed site and checks that the admin panel is locked. The pipeline runs it after every release |
 | `npm run watch:deploy` | Follows the GitHub Actions deploy to completion |
 | `node scripts/capture-screenshots.mjs` | Regenerates the screenshots used in this README |
 
@@ -277,7 +277,7 @@ done
 git push origin main
 ```
 
-GitHub Actions installs dependencies, builds the standalone bundle, zips it and ZipDeploys it; the App Service restarts on its own. A full deploy takes about four minutes. Follow it with `npm run watch:deploy`, then confirm with `npm run verify:live`.
+GitHub Actions installs dependencies, builds the standalone bundle, zips it and ZipDeploys it. Once the App Service has restarted, the last job checks the live site, which takes about five minutes in total. Follow it with `npm run watch:deploy`.
 
 > **If the deploy returns 401 or 403**, the pipeline's identity is missing the role on your web app, or the `--subject` above doesn't match your repository and branch.
 
