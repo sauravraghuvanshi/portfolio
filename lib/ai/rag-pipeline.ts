@@ -152,6 +152,10 @@ async function switchAgent(endpoint: string, vectorStoreId: string): Promise<voi
 /** The admin panel saves "#" when there is no link. */
 const publicLink = (url?: string) => (url && url !== "#" ? url : "not public");
 
+/** Their demos ask for a Microsoft sign-in, so visitors only get the code. Remove a project once its demo is open. */
+const DEMO_NEEDS_SIGN_IN = ["marina-meals", "frontier-boardroom"];
+const demoLink = (p: { id: string; liveUrl: string }) => publicLink(DEMO_NEEDS_SIGN_IN.includes(p.id) ? "#" : p.liveUrl);
+
 function extractProfile(): RagDocument {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const p = getProfile() as any;
@@ -252,7 +256,7 @@ function extractProjectsDocs(): RagDocument {
     ``,
     `## Links to every project: page, GitHub code and live demo`,
     ...projects.map(
-      (p) => `- ${p.title}: page ${SITE_URL}/projects/${p.id} | code ${publicLink(p.githubUrl)} | live demo ${publicLink(p.liveUrl)}`
+      (p) => `- ${p.title}: page ${SITE_URL}/projects/${p.id} | code ${publicLink(p.githubUrl)} | live demo ${demoLink(p)}`
     ),
     ``,
   ];
@@ -262,7 +266,7 @@ function extractProjectsDocs(): RagDocument {
       `## ${p.title}`,
       `Page: ${SITE_URL}/projects/${p.id}`,
       `GitHub code: ${publicLink(p.githubUrl)}`,
-      `Live demo: ${publicLink(p.liveUrl)}`,
+      `Live demo: ${demoLink(p)}`,
       ``,
       p.description,
       ``,

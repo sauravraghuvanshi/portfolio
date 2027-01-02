@@ -1,21 +1,32 @@
 import { test, expect } from "@playwright/test";
-import { keepKnownLinks } from "@/lib/ai/known-links";
+import { getKnownLinks, keepKnownLinks } from "@/lib/ai/known-links";
 import { getPortfolioDocuments } from "@/lib/ai/rag-pipeline";
 import { SITE_URL } from "@/lib/constants";
 import { getCertifications, getEvents, getProfile, getProjects } from "@/lib/content";
+
+/** Their demos ask for a Microsoft sign-in. */
+const CODE_ONLY = ["marina-meals", "frontier-boardroom"];
 
 test("the chatbot can look up every public link", () => {
   const text = getPortfolioDocuments().map((doc) => doc.content).join("\n");
   const { email, social } = getProfile();
   const links = [
     email, social.calendly, social.linkedin,
-    ...getProjects().flatMap((p) => [`${SITE_URL}/projects/${p.id}`, p.githubUrl, p.liveUrl]),
+    ...getProjects().flatMap((p) => [`${SITE_URL}/projects/${p.id}`, p.githubUrl, CODE_ONLY.includes(p.id) ? "#" : p.liveUrl]),
     ...getEvents().map((e) => `${SITE_URL}/events/${e.slug}`),
     ...getCertifications().map((c) => c.verifyUrl),
   ].filter((link) => link !== "#");
   expect(links.length).toBeGreaterThan(60);
   expect(links.filter((link) => !text.includes(link))).toEqual([]);
   expect(text).not.toMatch(/: #$/m);
+});
+
+test("the chatbot can't send visitors to a demo that asks for a sign-in", () => {
+  const known = getKnownLinks();
+  for (const project of getProjects().filter((p) => CODE_ONLY.includes(p.id))) {
+    expect(known).toContain(project.githubUrl);
+    expect(known).not.toContain(project.liveUrl.replace(/\/$/, ""));
+  }
 });
 
 test("a made-up link never reaches a visitor, however the answer is cut up", async () => {
