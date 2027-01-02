@@ -4,7 +4,7 @@ import { saveBlogPost, deleteBlogPost } from "@/lib/admin";
 import { getBlogPost, normalizeCategory } from "@/lib/content";
 import { revalidatePath } from "next/cache";
 import type { BlogPostMeta } from "@/lib/content";
-import { BlogPostUpdateSchema } from "@/lib/api-schemas";
+import { BlogPostUpdateSchema, validationMessage } from "@/lib/api-schemas";
 
 interface RouteParams {
   params: Promise<{ slug: string }>;
@@ -26,7 +26,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const body = await request.json();
     const parsed = BlogPostUpdateSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+      return NextResponse.json({ error: validationMessage(parsed.error) }, { status: 400 });
     }
     const meta: BlogPostMeta = {
       title: parsed.data.title ?? existing.title,

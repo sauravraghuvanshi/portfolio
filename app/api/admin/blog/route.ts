@@ -5,7 +5,7 @@ import { getBlogPost, normalizeCategory } from "@/lib/content";
 import { slugify } from "@/lib/utils";
 import { revalidatePath } from "next/cache";
 import type { BlogPostMeta } from "@/lib/content";
-import { BlogPostSchema } from "@/lib/api-schemas";
+import { BlogPostSchema, validationMessage } from "@/lib/api-schemas";
 
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const parsed = BlogPostSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+      return NextResponse.json({ error: validationMessage(parsed.error) }, { status: 400 });
     }
     const { title, description, category, tags, coverImage, featured, status, content, externalUrl, externalSource } = parsed.data;
 

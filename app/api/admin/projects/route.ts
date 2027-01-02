@@ -5,7 +5,7 @@ import { getProjects, normalizeCategory } from "@/lib/content";
 import { slugify } from "@/lib/utils";
 import { revalidatePath } from "next/cache";
 import type { Project } from "@/lib/content";
-import { ProjectSchema } from "@/lib/api-schemas";
+import { ProjectSchema, validationMessage } from "@/lib/api-schemas";
 
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const parsed = ProjectSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+      return NextResponse.json({ error: validationMessage(parsed.error) }, { status: 400 });
     }
     const { title, description, outcomes, tags, category, techStack, githubUrl, liveUrl, featured, status, year } = parsed.data;
 

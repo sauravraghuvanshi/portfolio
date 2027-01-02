@@ -177,10 +177,11 @@ export default function AIWriter() {
     setSaveError(null);
   }, [stop, setMessages]);
 
-  const handleSaveWithReview = useCallback(async (fields: ReviewModalFields) => {
-    if (!draft || !contentType) return;
+  /** Resolves to false when the entry was not saved, so the review window can stay open. */
+  const handleSaveWithReview = useCallback(async (fields: ReviewModalFields): Promise<boolean> => {
+    if (!draft || !contentType) return false;
     const config = CONTENT_TYPES[contentType];
-    if (!config.saveable || !config.saveEndpoint) return;
+    if (!config.saveable || !config.saveEndpoint) return false;
 
     setIsSaving(true);
     setSaveError(null);
@@ -198,9 +199,10 @@ export default function AIWriter() {
         const editPath = getEditPath(contentType, data.slug || data.id || data.code);
         if (editPath) router.push(editPath);
       } else {
-        const err = await res.json().catch(() => ({ error: `Save failed (${res.status})` }));
-        setSaveError(err.error ? (typeof err.error === "string" ? err.error : JSON.stringify(err.error)) : `Save failed with status ${res.status}`);
+        const { error } = await res.json().catch(() => ({}));
+        setSaveError(error || `Save failed (${res.status})`);
       }
+      return res.ok;
     } finally {
       setIsSaving(false);
     }
@@ -497,17 +499,18 @@ function readAsText(file: File): Promise<string> {
 
 /**
  * Save a finished article as a draft and return its slug. When the title is
- * already taken it gets a number, so a name clash never costs a draft.
+ * already taken it gets a number, so a name clash never costs a draft. Fields are
+ * cut to the lengths the API accepts for the same reason; they can be edited later.
  */
 async function saveDraft(type: AIContentType, draft: AIWriterPayload): Promise<string> {
   const fields =
     type === "blog"
-      ? { description: draft.summary }
+      ? { description: draft.summary.slice(0, 500) }
       : {
           subtitle: draft.summary.slice(0, 300),
-          timeline: draft.timeline,
-          role: draft.role,
-          client: draft.client,
+          timeline: draft.timeline?.slice(0, 100),
+          role: draft.role?.slice(0, 200),
+          client: draft.client?.slice(0, 200),
           metrics: draft.metrics,
         };
 

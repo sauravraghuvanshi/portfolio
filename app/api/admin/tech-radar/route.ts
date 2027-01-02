@@ -4,7 +4,7 @@ import { saveRadarEntry } from "@/lib/admin";
 import { getTechRadar } from "@/lib/content";
 import { slugify } from "@/lib/utils";
 import { revalidatePath } from "next/cache";
-import { RadarEntrySchema } from "@/lib/api-schemas";
+import { RadarEntrySchema, validationMessage } from "@/lib/api-schemas";
 import type { RadarEntry } from "@/lib/content";
 
 export async function GET() {
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
 
     const parsed = RadarEntrySchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+      return NextResponse.json({ error: validationMessage(parsed.error) }, { status: 400 });
     }
 
     const existing = getTechRadar(true)?.entries.find((e) => e.id === parsed.data.id);

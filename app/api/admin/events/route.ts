@@ -5,7 +5,7 @@ import { getEvent } from "@/lib/content";
 import { slugify } from "@/lib/utils";
 import { revalidatePath } from "next/cache";
 import type { EventMeta } from "@/lib/content";
-import { EventSchema } from "@/lib/api-schemas";
+import { EventSchema, validationMessage } from "@/lib/api-schemas";
 
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const parsed = EventSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+      return NextResponse.json({ error: validationMessage(parsed.error) }, { status: 400 });
     }
     const { title, year, format, topic, tags, summary, highlights, impact, coverImage, coverImagePosition, images, featured, status, location } = parsed.data;
 

@@ -3,7 +3,7 @@ import { auth } from "@/auth";
 import { saveRadarEntry, deleteRadarEntry } from "@/lib/admin";
 import { getTechRadar } from "@/lib/content";
 import { revalidatePath } from "next/cache";
-import { RadarEntryUpdateSchema } from "@/lib/api-schemas";
+import { RadarEntryUpdateSchema, validationMessage } from "@/lib/api-schemas";
 import type { RadarEntry } from "@/lib/content";
 
 interface RouteParams {
@@ -39,7 +39,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const body = await request.json();
     const parsed = RadarEntryUpdateSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+      return NextResponse.json({ error: validationMessage(parsed.error) }, { status: 400 });
     }
 
     const entry: RadarEntry = {

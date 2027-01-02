@@ -40,3 +40,14 @@ test("a draft can be saved again from its editor", async ({ page }) => {
     expect(again.status(), `creating over a draft in ${type}`).toBe(409);
   }
 });
+
+test("a rejected save says why and keeps the editor as it was", async ({ page }) => {
+  await login(page);
+  await page.goto("/admin/blog/new");
+  const description = page.getByPlaceholder(/Short description/);
+  await page.getByPlaceholder("Post title...").fill("E2E rejected");
+  await description.fill("x".repeat(501));
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Description is over the limit of 500 characters.")).toBeVisible();
+  await expect(description).toHaveValue("x".repeat(501));
+});

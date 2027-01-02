@@ -19,7 +19,7 @@ import type { ReviewModalFields } from "./ReviewModal";
 
 interface ContentPreviewProps {
   payload: AIWriterPayload;
-  onSave: (fields: ReviewModalFields) => Promise<void>;
+  onSave: (fields: ReviewModalFields) => Promise<boolean>;
   onRegenerate: () => void;
   isSaving: boolean;
   saveError?: string | null;
@@ -216,8 +216,7 @@ export default function ContentPreview({
         saveError={saveError}
         onClose={() => setReviewModalOpen(false)}
         onConfirm={async (fields) => {
-          await onSave(fields);
-          setReviewModalOpen(false);
+          if (await onSave(fields)) setReviewModalOpen(false);
         }}
       />
     </motion.div>

@@ -4,7 +4,7 @@ import { saveCertification, deleteCertification } from "@/lib/admin";
 import { getCertifications } from "@/lib/content";
 import { revalidatePath } from "next/cache";
 import type { Certification } from "@/lib/content";
-import { CertificationUpdateSchema } from "@/lib/api-schemas";
+import { CertificationUpdateSchema, validationMessage } from "@/lib/api-schemas";
 
 interface RouteParams {
   params: Promise<{ code: string }>;
@@ -26,7 +26,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const body = await request.json();
     const parsed = CertificationUpdateSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+      return NextResponse.json({ error: validationMessage(parsed.error) }, { status: 400 });
     }
     const cert: Certification = {
       code,

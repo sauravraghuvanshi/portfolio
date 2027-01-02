@@ -4,7 +4,7 @@ import { saveADREntry } from "@/lib/admin";
 import { getADRGallery } from "@/lib/content";
 import { revalidatePath } from "next/cache";
 import type { ADREntry } from "@/lib/content";
-import { ADREntrySchema } from "@/lib/api-schemas";
+import { ADREntrySchema, validationMessage } from "@/lib/api-schemas";
 
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const parsed = ADREntrySchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+      return NextResponse.json({ error: validationMessage(parsed.error) }, { status: 400 });
     }
 
     const gallery = getADRGallery(true);

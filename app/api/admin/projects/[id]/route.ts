@@ -4,7 +4,7 @@ import { saveProject, deleteProject } from "@/lib/admin";
 import { getProjects, normalizeCategory } from "@/lib/content";
 import { revalidatePath } from "next/cache";
 import type { Project } from "@/lib/content";
-import { ProjectUpdateSchema } from "@/lib/api-schemas";
+import { ProjectUpdateSchema, validationMessage } from "@/lib/api-schemas";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -26,7 +26,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const body = await request.json();
     const parsed = ProjectUpdateSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+      return NextResponse.json({ error: validationMessage(parsed.error) }, { status: 400 });
     }
     const project: Project = {
       id,

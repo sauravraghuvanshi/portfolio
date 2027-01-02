@@ -4,7 +4,7 @@ import { saveCaseStudy, deleteCaseStudy } from "@/lib/admin";
 import { getCaseStudy, normalizeCategory } from "@/lib/content";
 import { revalidatePath } from "next/cache";
 import type { CaseStudyMeta } from "@/lib/content";
-import { CaseStudyUpdateSchema } from "@/lib/api-schemas";
+import { CaseStudyUpdateSchema, validationMessage } from "@/lib/api-schemas";
 
 interface RouteParams {
   params: Promise<{ slug: string }>;
@@ -26,7 +26,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const body = await request.json();
     const parsed = CaseStudyUpdateSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+      return NextResponse.json({ error: validationMessage(parsed.error) }, { status: 400 });
     }
     const meta: CaseStudyMeta = {
       title: parsed.data.title ?? existing.title,

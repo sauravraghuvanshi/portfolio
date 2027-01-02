@@ -4,7 +4,7 @@ import { saveEvent, deleteEvent } from "@/lib/admin";
 import { getEvent } from "@/lib/content";
 import { revalidatePath } from "next/cache";
 import type { EventMeta } from "@/lib/content";
-import { EventUpdateSchema } from "@/lib/api-schemas";
+import { EventUpdateSchema, validationMessage } from "@/lib/api-schemas";
 
 interface RouteParams {
   params: Promise<{ slug: string }>;
@@ -26,7 +26,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const body = await request.json();
     const parsed = EventUpdateSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+      return NextResponse.json({ error: validationMessage(parsed.error) }, { status: 400 });
     }
     const event: EventMeta = {
       slug,

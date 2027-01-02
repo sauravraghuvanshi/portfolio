@@ -7,7 +7,7 @@
 import type { AIContentType, AIWriterPayload } from "@/types/ai-writer";
 import { BLOG_CATEGORIES, CASE_STUDY_CATEGORIES } from "@/lib/constants";
 import { slugify } from "@/lib/utils";
-import { buildImageMarker, cleanMarkdown, cleanText, convertYoutubeMarkers } from "./marker-processing";
+import { buildImageMarker, cleanMarkdown, convertYoutubeMarkers, plainText } from "./marker-processing";
 
 type Schema = Record<string, unknown>;
 
@@ -66,7 +66,7 @@ const SCHEMAS: Record<AIContentType, Record<string, Schema>> = {
   project: {
     title: str("Project name."),
     summary: str("Two or three sentences: what it does, who uses it, why I built it."),
-    tech: list("Every service, language and tool that matters."),
+    tech: list("Every service, language and tool that matters, each under 50 characters."),
     impact: list("Three to six concrete results."),
     tags: list("Searchable keywords that are not already in tech."),
     githubUrl: str("Empty if none."),
@@ -75,7 +75,7 @@ const SCHEMAS: Record<AIContentType, Record<string, Schema>> = {
   },
   talk: {
     title: str("Talk title."),
-    summary: str("The abstract, three to five sentences."),
+    summary: str("The abstract, three to five sentences, under 900 characters."),
     tags: list("Specific topics covered, the main one first."),
     ...COMMON,
   },
@@ -130,12 +130,12 @@ export function draftTool(contentType: AIContentType) {
   };
 }
 
-/** Apply cleanText to every string in the arguments; the Markdown body gets its own treatment. */
-function cleanStrings<T>(value: T): T {
-  if (typeof value === "string") return cleanText(value).trim() as T;
-  if (Array.isArray(value)) return value.map(cleanStrings) as T;
+/** Every field except the article body is shown as plain text. */
+function plainStrings<T>(value: T, keepAddresses = false): T {
+  if (typeof value === "string") return plainText(value, keepAddresses) as T;
+  if (Array.isArray(value)) return value.map((v) => plainStrings(v, keepAddresses)) as T;
   if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, cleanStrings(v)])) as T;
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plainStrings(v, keepAddresses)])) as T;
   }
   return value;
 }
@@ -151,7 +151,8 @@ export function toPayload(
     images?: { prompt: string; caption: string }[];
     notes?: string[];
   };
-  const fields = cleanStrings(rest) as Partial<AIWriterPayload>;
+  // A social post is pasted somewhere else, so a link in it has to stay an address.
+  const fields = plainStrings(rest, contentType === "social") as Partial<AIWriterPayload>;
   const title = (fields.title ?? "").slice(0, 200);
 
   let bodyMarkdown = "";
@@ -178,6 +179,6 @@ export function toPayload(
     summary: fields.summary ?? "",
     tags: (fields.tags ?? []).slice(0, 20).map((t) => t.slice(0, 50)),
     bodyMarkdown,
-    verificationNotes: cleanStrings(notes ?? []),
+    verificationNotes: plainStrings(notes ?? [], true),
   };
 }

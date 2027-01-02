@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { Bot, FileText, User, Loader2 } from "lucide-react";
 import type { AIWriterPayload, WriterMessage, WriterStatus } from "@/types/ai-writer";
+import { stripCitationTokens } from "@/lib/ai/marker-processing";
 
 /** Extract text content from a message's parts array. */
 function getMessageText(msg: WriterMessage): string {
@@ -92,7 +93,7 @@ export default function ChatMessages({
               {msg.role === "assistant" ? (
                 text && (
                   <div className="ai-message-content whitespace-pre-wrap">
-                    {formatAIMessage(text)}
+                    {formatAIMessage(stripCitationTokens(text))}
                   </div>
                 )
               ) : (

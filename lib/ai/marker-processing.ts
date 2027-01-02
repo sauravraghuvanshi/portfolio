@@ -76,9 +76,12 @@ export function stripCitationTokens(text: string): string {
     .replace(/[ \t]*【[^】]*】/g, "");
 }
 
-/** Plain text a model wrote: no tool residue, keyboard punctuation, ordinary spaces. */
+/** Text a model wrote: no tool residue or tracking tags, keyboard punctuation, ordinary spaces. */
 export function cleanText(text: string): string {
   return stripCitationTokens(text)
+    .replace(/https?:\/\/[^\s)\]"'<>]+/g, (url) =>
+      url.replace(/([?&])utm_source=(?:openai|chatgpt\.com)(&|$)/, (_m, lead, rest) => (rest ? lead : ""))
+    )
     .replace(/\r\n/g, "\n")
     .replace(/[\u200B\u2060\uFEFF]/g, "")
     .replace(/[\u00A0\u2009\u202F]/g, " ")
@@ -87,6 +90,17 @@ export function cleanText(text: string): string {
     .replace(/[ \t]*\u2014[ \t]*/g, " - ")
     .replace(/\u2013/g, "-")
     .replace(/\u2026/g, "...");
+}
+
+const MARKDOWN_LINK_RE = /\[([^\]]+)\]\((https?:\/\/(?:[^()\s]|\([^()\s]*\))+)\)/g;
+
+/** For text that is shown without Markdown: links and emphasis become their words. */
+export function plainText(text: string, keepAddresses = false): string {
+  return cleanText(text)
+    .replace(MARKDOWN_LINK_RE, keepAddresses ? "$1 ($2)" : "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .trim();
 }
 
 const CODE_RE = /(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`)/g;
@@ -102,9 +116,6 @@ export function cleanMarkdown(markdown: string): string {
       i % 2 === 1
         ? part
         : part
-            .replace(/https?:\/\/[^\s)\]"'<>]+/g, (url) =>
-              url.replace(/([?&])utm_source=(?:openai|chatgpt\.com)(&|$)/, (_m, lead, rest) => (rest ? lead : ""))
-            )
             // MDX reads a bare `<` as a tag and `{` as an expression, so "<100ms" would break the
             // page. Only the two tags the editor inserts are allowed through.
             .replace(/<(https?:\/\/[^>\s]+)>/g, "$1")

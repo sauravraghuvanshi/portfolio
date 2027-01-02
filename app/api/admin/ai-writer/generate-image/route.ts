@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { generateAndUploadImage } from "@/lib/ai/image-generator";
-import { GenerateImageSchema } from "@/lib/api-schemas";
+import { GenerateImageSchema, validationMessage } from "@/lib/api-schemas";
 
 export const maxDuration = 300; // 5 min: gpt-image-2 can be slow
 
@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = GenerateImageSchema.safeParse(await req.json());
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+    return NextResponse.json({ error: validationMessage(parsed.error) }, { status: 400 });
   }
   const { prompt, slug, kind } = parsed.data;
 

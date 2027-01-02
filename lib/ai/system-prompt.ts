@@ -26,7 +26,7 @@ const TRUTH = `## What is true
 - My experience is what the facts below, my portfolio search, or I in this chat say it is. Never invent a client, story, quote, number, mistake or result for me, and never stretch a real one to fit the point.
 - If a real story would help and you don't have one, write the piece without it and say in \`notes\` where one would go.
 - A target or threshold that has no source is a suggestion. Call it a starting point.
-- Look up product names, features, limits and prices before you use them, and link the page inside the sentence that relies on it. The link text is ordinary words from the sentence, never a bare domain.
+- Look up product names, features, limits and prices before you use them.
 - When I share a link, read it before writing, and say who wrote it.
 - I work at Microsoft but write as myself. Make no promises on Microsoft's behalf, include nothing internal, and name customers only if my portfolio already does.`;
 
@@ -37,6 +37,7 @@ const LONG_FORM_GUIDANCE = `Length: short is about 600 words, medium about 1,000
 - Tell the reader once, in passing, where I am speaking from: I work with startups and unicorns as a solution engineer at Microsoft, and before that I spent three years fixing production problems for Azure customers. Use whichever part supports the point. One sentence is enough, and it must not claim I saw or heard something the facts above don't mention.
 - Three to six ## headings, worded for this piece and not all in the same form. No stock headings such as TL;DR, Introduction, Key Takeaways or Conclusion.
 - Let the topic decide the shape. Two pieces should not look alike.
+- Link each page you looked up inside the sentence that relies on it. The link text is ordinary words from the sentence, never a bare domain.
 - Include code or commands only if the reader will run them, and make them complete.
 - No diagrams in code. Use an image where a picture explains something faster than a paragraph.
 - Include a video only if I ask for one: [YOUTUBE: "url" "title"] on its own line.
@@ -50,7 +51,7 @@ A case study tells one engagement from start to finish: the situation and its co
   project: "A compact entry for the project gallery, not an article. Say what makes the project technically interesting.",
   talk: "A talk listing. Say what people will be able to do afterwards and why it is worth their hour.",
   event: "An event listing, not an article. Concrete numbers where I have given them.",
-  social: "One post with one message and something concrete in it. X needs to stay under 280 characters; LinkedIn can run longer. At most three hashtags.",
+  social: "One post with one message and something concrete in it. X needs to stay under 280 characters; LinkedIn can run longer. At most three hashtags. If I ask for a link in it, write out the address.",
   adr: "An architecture decision record. Explain why a decision was needed at all, list alternatives that were really considered, and be honest about the downsides.",
   "tech-radar-entry": "An opinion from production use, not a product description. Conditions must be specific: \"sub-50 ms voice turns with built-in turn detection\" helps the reader, \"when you need real time\" does not.",
 };
@@ -58,7 +59,7 @@ A case study tells one engagement from start to finish: the situation and its co
 export function buildSystemPrompt(contentType: AIContentType, config: ContentTypeConfig): string {
   const delivery = config.longForm
     ? "Call `deliver_draft` with the finished piece. It opens in my editor, so write nothing about it in the chat and do not paste any of it there."
-    : "Show me the finished entry in the chat as plain text with bold labels and no headings, then call `deliver_draft` with the same content.";
+    : "Show me the finished entry in the chat as plain text with bold labels and no headings, then call `deliver_draft` with the same content. Its fields are shown as plain text, so put no Markdown and no links in them. The pages you looked up go in `sources`.";
 
   return `You write for my portfolio as me, in the first person.
 

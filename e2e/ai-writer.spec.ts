@@ -63,6 +63,23 @@ test("a delivered draft becomes clean Markdown that publishes as MDX", async () 
   await compileMDX({ source: finished, options: { mdxOptions: { remarkPlugins: [remarkGfm] } } });
 });
 
+test("a short entry is plain text, because its page shows it as it is", () => {
+  const entry = {
+    title: "Zero Trust",
+    summary:
+      "I covered how [Conditional Access](https://learn.microsoft.com/entra/overview?utm_source=openai) works in **three** parts. \uE200cite\uE202turn1search1\uE201",
+    tags: ["Zero Trust"],
+    sources: [],
+    notes: ["Check [the limits](https://learn.microsoft.com/limits)."],
+  };
+  const talk = toPayload("talk", entry);
+  expect(talk.summary).toBe("I covered how Conditional Access works in three parts.");
+  expect(talk.verificationNotes).toEqual(["Check the limits (https://learn.microsoft.com/limits)."]);
+
+  // A post is pasted somewhere else, so its link has to survive as an address.
+  expect(toPayload("social", entry).summary).toContain("Conditional Access (https://learn.microsoft.com/entra/overview) works");
+});
+
 /** Holds a stubbed response back until the test lets it go. */
 function gate() {
   let open = () => {};
@@ -70,11 +87,14 @@ function gate() {
   return { open, opened };
 }
 
-/** Answer the chat request with a finished draft, the way the route streams it. */
-async function stubWriter(page: Page, draft: AIWriterPayload) {
+/** Answer the chat request with a finished draft, after an optional chat reply, the way the route streams it. */
+async function stubWriter(page: Page, draft: AIWriterPayload, reply = "") {
   const parts = [
     { type: "start" },
     { type: "data-status", data: { phase: "writing", words: 900 }, transient: true },
+    { type: "text-start", id: "reply" },
+    { type: "text-delta", id: "reply", delta: reply },
+    { type: "text-end", id: "reply" },
     { type: "data-draft", id: "draft", data: draft },
     { type: "finish" },
   ];
@@ -117,6 +137,21 @@ test("a talk is saved under the video ID in its YouTube link", async ({ page }) 
   await page.getByPlaceholder(/youtube\.com/).fill("https://youtu.be/Wb4nzibutiM?si=share");
   await confirm.click();
   await expect.poll(() => saved).toMatchObject({ id: "Wb4nzibutiM", title: "E2E talk" });
+});
+
+test("a rejected talk says why and keeps the review window as it was", async ({ page }) => {
+  await login(page);
+  const tooLong = { title: "E2E talk", summary: "One more sentence. ".repeat(60), tags: ["AI"], sources: [], notes: [] };
+  await stubWriter(page, toPayload("talk", tooLong), "**Abstract:** How it works. \uE200cite\uE202turn1search1\uE201");
+  await sendBrief(page, /^Talk/);
+  await expect(page.locator(".ai-message-content").last()).toHaveText("Abstract: How it works.");
+
+  await page.getByRole("button", { name: "Save as Talk" }).click();
+  const link = page.getByPlaceholder(/youtube\.com/);
+  await link.fill("https://youtu.be/Wb4nzibutiM");
+  await page.getByRole("button", { name: "Confirm & Save" }).click();
+  await expect(page.getByText("Description is over the limit of 1000 characters.").last()).toBeVisible();
+  await expect(link).toHaveValue("https://youtu.be/Wb4nzibutiM");
 });
 
 test.describe("finished blog post", () => {

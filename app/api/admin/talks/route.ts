@@ -4,7 +4,7 @@ import { saveTalk } from "@/lib/admin";
 import { getTalks } from "@/lib/content";
 import { revalidatePath } from "next/cache";
 import type { Talk } from "@/lib/content";
-import { TalkSchema } from "@/lib/api-schemas";
+import { TalkSchema, validationMessage } from "@/lib/api-schemas";
 
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const parsed = TalkSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+      return NextResponse.json({ error: validationMessage(parsed.error) }, { status: 400 });
     }
     const { id, title, topic, description, featured, status } = parsed.data;
 

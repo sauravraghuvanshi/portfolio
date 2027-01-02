@@ -4,7 +4,7 @@ import { saveCertification } from "@/lib/admin";
 import { getCertifications } from "@/lib/content";
 import { revalidatePath } from "next/cache";
 import type { Certification } from "@/lib/content";
-import { CertificationSchema } from "@/lib/api-schemas";
+import { CertificationSchema, validationMessage } from "@/lib/api-schemas";
 
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const parsed = CertificationSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten().fieldErrors }, { status: 400 });
+      return NextResponse.json({ error: validationMessage(parsed.error) }, { status: 400 });
     }
     const { code, name, issuer, year, verifyUrl, badge, color, credentialId, featured, status } = parsed.data;
 

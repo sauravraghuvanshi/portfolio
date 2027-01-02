@@ -27,6 +27,22 @@ function toUpdateSchema<T extends z.ZodObject<z.ZodRawShape>>(
   return z.object(shape) as unknown as ReturnType<T["partial"]>;
 }
 
+/** Why a save was rejected, in words the admin editors can show as they are. */
+export function validationMessage(error: z.ZodError): string {
+  return error.issues
+    .map((issue) => {
+      const [field, index] = issue.path;
+      const name = String(field ?? "request").replace(/([A-Z])/g, " $1").toLowerCase();
+      const label = name[0].toUpperCase() + name.slice(1) + (typeof index === "number" ? ` (item ${index + 1})` : "");
+      if (issue.code === "too_big") {
+        const unit = { string: " characters", array: " items" }[issue.origin as string] ?? "";
+        return `${label} is over the limit of ${issue.maximum}${unit}.`;
+      }
+      return issue.message.toLowerCase().startsWith(name) ? `${issue.message}.` : `${label}: ${issue.message}.`;
+    })
+    .join(" ");
+}
+
 // ---------- Blog ----------
 export const BlogPostSchema = z.object({
   title: z.string().min(1, "Title is required").max(200),
