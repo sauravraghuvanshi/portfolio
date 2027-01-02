@@ -182,6 +182,7 @@ test.describe("finished blog post", () => {
     await stubWriter(page, toPayload("blog", delivered(title)));
 
     const images = gate();
+    const saving = gate();
     const requested: string[] = [];
     await page.route("**/api/admin/ai-writer/generate-image", async (route) => {
       requested.push(route.request().postDataJSON().kind);
@@ -189,6 +190,7 @@ test.describe("finished blog post", () => {
       await route.fulfill({ json: { url: `/images/headshot.jpg?${requested.length}` } });
     });
     await page.route(`**/api/admin/blog/${slug}`, async (route) => {
+      await saving.opened;
       await new Promise((resolve) => setTimeout(resolve, 1000)); // a slow save
       await route.continue();
     });
@@ -211,6 +213,10 @@ test.describe("finished blog post", () => {
     await page.locator("select").selectOption("draft");
 
     images.open();
+    const cover = page.getByPlaceholder("/blog/images/...");
+    await expect(cover).toHaveValue("/images/headshot.jpg?1");
+    await expect(page.getByText("Images: 0 of 2 ready")).toBeVisible(); // in place, still saving
+    saving.open();
     await expect(page.getByText("Images: 2 of 2 ready")).toBeVisible();
     await expect(body).toHaveValue(/!\[Most requests take the short path\.\]\(\/images\/headshot\.jpg\?2\)/);
     await expect(body).not.toHaveValue(/COVER_IMAGE|GENERATE_IMAGE/);
@@ -219,7 +225,22 @@ test.describe("finished blog post", () => {
     // "Ready" means saved, without pressing Save.
     await page.goto(`/admin/blog/${slug}/edit`);
     await expect(body).toHaveValue(/headshot\.jpg\?2/);
-    await expect(page.getByPlaceholder("/blog/images/...")).toHaveValue("/images/headshot.jpg?1");
+    await expect(cover).toHaveValue("/images/headshot.jpg?1");
+  });
+
+  test("warns when a finished image could not be saved", async ({ page }) => {
+    const title = `E2E unsaved ${Date.now()}`;
+    const slug = title.toLowerCase().replaceAll(" ", "-");
+    slugs.push(slug);
+    await login(page);
+    await stubWriter(page, toPayload("blog", delivered(title)));
+    await page.route("**/api/admin/ai-writer/generate-image", (route) =>
+      route.fulfill({ json: { url: `/images/headshot.jpg?${route.request().postDataJSON().kind}` } })
+    );
+    await page.route(`**/api/admin/blog/${slug}`, (route) => route.fulfill({ status: 500, json: {} }));
+
+    await writeBlogPost(page, slug);
+    await expect(page.getByText(/saving the draft failed\. Press Save to keep it/)).toHaveCount(2);
   });
 
   test("a rewrite keeps what changed in the article while it ran", async ({ page }) => {

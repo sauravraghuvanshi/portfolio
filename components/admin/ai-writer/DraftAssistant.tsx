@@ -128,6 +128,20 @@ export default function DraftAssistant({
     [editorRef, endpoint, isDraft, onContentChange, onCoverImageChange]
   );
 
+  /** Save an image that is now in the text. It counts as ready only after this, because the author may leave then. */
+  const save = useCallback(
+    async (url: string, next: { content: string; coverImage: string }, changedAt: number) => {
+      setWorking(url);
+      try {
+        await apply(next, changedAt);
+      } catch (err) {
+        if (request.current?.signal.aborted) return;
+        setErrors((prev) => ({ ...prev, [url]: err instanceof Error ? err.message : "Something went wrong" }));
+      }
+    },
+    [apply]
+  );
+
   /** Run image jobs one at a time; the image model allows only a couple of requests a minute. */
   const run = useCallback(async (jobs: { key: string; job: () => Promise<void> }[]) => {
     const controller = new AbortController();
@@ -155,19 +169,16 @@ export default function DraftAssistant({
             const { content: text, coverImage: cover } = latest.current;
             const at = text.indexOf(marker.raw);
             if (at < 0) return; // the author removed it in the meantime
-            try {
-              await apply(
-                { content: applyImage(text, marker, url), coverImage: marker.kind === "cover" ? url : cover },
-                at
-              );
-            } finally {
-              // Only now: the author may leave the page as soon as it says the images are ready.
-              setFinished((prev) => [...prev, { ...marker, url }]);
-            }
+            setFinished((prev) => [...prev, { ...marker, url }]);
+            await save(
+              url,
+              { content: applyImage(text, marker, url), coverImage: marker.kind === "cover" ? url : cover },
+              at
+            );
           },
         }))
       ),
-    [run, createImage, apply]
+    [run, createImage, save]
   );
 
   const changeImage = (image: FinishedImage, request: string) => {
@@ -181,7 +192,8 @@ export default function DraftAssistant({
           const url = await createImage(prompt, image.kind);
           const { content: text, coverImage: cover } = latest.current;
           setFinished((prev) => prev.map((f) => (f.url === image.url ? { ...f, prompt, url } : f)));
-          await apply(
+          await save(
+            url,
             {
               content: text.replaceAll(image.url, url),
               coverImage: cover === image.url ? url : cover,
@@ -208,6 +220,7 @@ export default function DraftAssistant({
 
   const waiting = findImageMarkers(content);
   const total = waiting.length + finished.length;
+  const ready = finished.filter((image) => image.url !== working).length;
   if (total === 0 && !notes) return null;
 
   return (
@@ -217,7 +230,7 @@ export default function DraftAssistant({
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <ImageIcon className="h-4 w-4 text-brand-400" />
             <span className="font-semibold text-white">
-              Images: {finished.length} of {total} ready
+              Images: {ready} of {total} ready
             </span>
             {working && <span className="text-slate-400">You can keep editing while these are created.</span>}
             {!working && waiting.length > 0 && (

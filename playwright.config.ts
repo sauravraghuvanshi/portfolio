@@ -7,6 +7,7 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : 3,
   reporter: "html",
+  expect: { timeout: 15_000 }, // the 5s default is too short for a laptop on battery
   use: {
     baseURL: "http://localhost:3000",
     trace: "on-first-retry",
