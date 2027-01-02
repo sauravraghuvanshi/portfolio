@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Talks & Sessions — Saurav Raghuvanshi",
+  title: "Talks & Sessions",
   description:
     "Watch live sessions, bootcamps, and webinars by Saurav Raghuvanshi on Azure, AI, GitHub Copilot, and cloud-native engineering.",
   alternates: { canonical: "/talks" },

@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Community Impact — Saurav Raghuvanshi",
+  title: "Community Impact",
   description:
     "Community leadership, developer advocacy, and inclusive tech education — organizing events, mentoring founders, and driving Azure adoption across India.",
   alternates: { canonical: "/community" },

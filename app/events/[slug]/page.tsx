@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import ImageWithShimmer from "@/components/ui/ImageWithShimmer";
 import { getEvent, getEvents } from "@/lib/content";
+import { describePage } from "@/lib/page-metadata";
 import { ArrowLeft, ArrowRight, Tag, Users } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { SpeakingEventSchema, BreadcrumbListSchema } from "@/components/JsonLd";
@@ -18,17 +19,12 @@ export async function generateMetadata({ params }: EventPageProps): Promise<Meta
   const { slug } = await params;
   const event = getEvent(slug);
   if (!event) return { title: "Event Not Found" };
-  return {
+  return describePage({
+    path: `/events/${slug}`,
     title: event.title,
     description: event.summary || `${event.title} — ${event.format} event on ${event.topic}`,
-    alternates: { canonical: `/events/${slug}` },
-    openGraph: {
-      title: event.title,
-      description: event.summary,
-      type: "article",
-      ...(event.coverImage ? { images: [event.coverImage] } : {}),
-    },
-  };
+    cover: event.coverImage,
+  });
 }
 
 const topicVariant: Record<string, "blue" | "green" | "purple" | "orange" | "red"> = {

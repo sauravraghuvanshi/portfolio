@@ -6,9 +6,9 @@ import ADRGallery from "@/components/sections/ADRGallery";
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Architecture Decisions — Saurav Raghuvanshi",
+  title: "Architecture Decisions",
   description:
-    "12 architecture decision records from building a production Azure portfolio — context, options considered, decision made, and real-world outcomes. Mapped to the Azure Well-Architected Framework pillars.",
+    "12 architecture decision records from building a production Azure portfolio — context, options, decision, and outcome, mapped to the Well-Architected Framework.",
   alternates: { canonical: "/decisions" },
   openGraph: {
     type: "website",

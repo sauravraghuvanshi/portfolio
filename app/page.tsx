@@ -18,7 +18,7 @@ export const revalidate = 60;
 export const metadata: Metadata = {
   title: `Saurav Raghuvanshi — ${JOB_TITLE} @ Microsoft`,
   description:
-    `${JOB_TITLE} at Microsoft helping high-growth startups and unicorns build AI-powered, cloud-native platforms at scale. Azure · Generative AI · Agentic AI.`,
+    `${JOB_TITLE} at Microsoft helping high-growth startups and unicorns build AI-powered, cloud-native platforms. Azure · Generative AI · Agentic AI.`,
   alternates: { canonical: "/" },
 };
 

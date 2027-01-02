@@ -3,9 +3,9 @@ import { BreadcrumbListSchema } from "@/components/JsonLd";
 import ArchitectureDiagram from "@/components/sections/ArchitectureDiagram";
 
 export const metadata: Metadata = {
-  title: "Azure Architecture — Saurav Raghuvanshi",
+  title: "Azure Architecture",
   description:
-    "This portfolio runs on Azure App Service, AI Foundry, Blob Storage, and Application Insights. A transparent look at the cloud infrastructure, CI/CD pipeline, and AI architecture powering this site.",
+    "This portfolio runs on Azure App Service, AI Foundry, and Blob Storage. A look at the infrastructure, CI/CD pipeline, and AI architecture behind it.",
   alternates: { canonical: "/architecture" },
   openGraph: {
     type: "website",

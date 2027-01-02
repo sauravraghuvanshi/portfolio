@@ -146,9 +146,12 @@ export default function CommandPalette({ searchIndex, socialLinks }: CommandPale
   const downloadResume = useCallback(() => {
     setOpen(false);
     const a = document.createElement("a");
-    a.href = "/Saurav_Raghuvanshi_Resume.pdf";
-    a.download = "Saurav_Raghuvanshi_Resume.pdf";
+    a.href = "/resume.pdf";
+    a.download = "SauravRaghuvanshi-Resume.pdf";
+    // Only a link that is on the page is counted by PageViewTracker.
+    document.body.append(a);
     a.click();
+    a.remove();
   }, []);
 
   return (

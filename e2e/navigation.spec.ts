@@ -7,35 +7,38 @@ test.describe("Navigation", () => {
     await expect(page).toHaveTitle(/Saurav Raghuvanshi/);
   });
 
-  test("nav links navigate to correct pages", async ({ page }) => {
-    await page.goto("/");
-
-    // Projects link
-    await page.getByRole("link", { name: /projects/i }).first().click();
-    await expect(page).toHaveURL(/\/projects/);
-    await expect(page.getByRole("heading", { name: /all projects/i })).toBeVisible();
-
-    // Blog link
-    await page.getByRole("link", { name: /blog/i }).first().click();
-    await expect(page).toHaveURL(/\/blog/);
-
-    // Case Studies link
-    await page.getByRole("link", { name: /case studies/i }).first().click();
-    await expect(page).toHaveURL(/\/case-studies/);
-
-    // Events link
-    await page.getByRole("link", { name: /events/i }).first().click();
-    await expect(page).toHaveURL(/\/events/);
-
-    // Community link
-    await page.getByRole("link", { name: /community/i }).first().click();
-    await expect(page).toHaveURL(/\/community/);
+  test("the menu leads to every page it names", async ({ page }) => {
+    await page.goto("/", { waitUntil: "networkidle" });
+    const menu = page.getByRole("navigation", { name: "Main navigation" });
+    const pages = {
+      Work: { "Case Studies": "/case-studies", Projects: "/projects" },
+      Writing: { Blog: "/blog", Talks: "/talks", Events: "/events" },
+      Connect: { Community: "/community", Social: "/social" },
+    };
+    for (const [group, items] of Object.entries(pages)) {
+      for (const [item, path] of Object.entries(items)) {
+        await menu.getByRole("button", { name: group }).hover();
+        await menu.getByRole("menuitem", { name: new RegExp(`^${item}`) }).click();
+        await expect(page).toHaveURL(path);
+        // Otherwise the pointer stays on the button and the menu doesn't open again.
+        await page.mouse.move(0, 600);
+      }
+    }
   });
 
   test("command palette opens with Ctrl+K", async ({ page }) => {
     await page.goto("/", { waitUntil: "networkidle" });
     await page.keyboard.press("Control+k");
     await expect(page.getByPlaceholder(/search/i)).toBeVisible();
+  });
+
+  test("the command palette downloads the résumé", async ({ page }) => {
+    await page.goto("/", { waitUntil: "networkidle" });
+    await page.keyboard.press("Control+k");
+    const download = page.waitForEvent("download");
+    await page.getByRole("option", { name: "Download Resume" }).click();
+    expect(new URL((await download).url()).pathname).toBe("/resume.pdf");
+    expect(await (await download).failure()).toBeNull();
   });
 
   test("every page in the sitemap declares its own address", async ({ request }) => {

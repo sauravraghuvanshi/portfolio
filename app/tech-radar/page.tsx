@@ -7,9 +7,9 @@ import TechRadar from "@/components/sections/TechRadar";
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Tech Radar — Saurav Raghuvanshi",
+  title: "Tech Radar",
   description:
-    `My current opinions on cloud, AI, and platform technologies — Adopt, Trial, Assess, and Hold. A ThoughtWorks-style tech radar from a ${JOB_TITLE} at Microsoft.`,
+    `My opinions on cloud, AI, and platform technologies — Adopt, Trial, Assess, and Hold. A tech radar from a ${JOB_TITLE} at Microsoft.`,
   alternates: { canonical: "/tech-radar" },
   openGraph: {
     type: "website",

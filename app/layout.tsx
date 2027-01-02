@@ -9,7 +9,7 @@ import CommandPalette from "@/components/ui/CommandPalette";
 import ChatBubble from "@/components/chat/ChatBubble";
 import type { SearchItem } from "@/components/ui/CommandPalette";
 import { PersonSchema, WebSiteSchema } from "@/components/JsonLd";
-import { JOB_TITLE, SITE_URL } from "@/lib/constants";
+import { JOB_TITLE, SITE_URL, X_HANDLE } from "@/lib/constants";
 import { getAllBlogPosts, getAllCaseStudies, getProjects, getTalks, getEvents, getProfile } from "@/lib/content";
 import AppInsightsProvider from "@/components/AppInsightsProvider";
 import PageViewTracker from "@/components/PageViewTracker";
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     template: "%s | Saurav Raghuvanshi",
   },
   description:
-    `${JOB_TITLE} at Microsoft helping high-growth startups and unicorns build AI-powered, cloud-native platforms at scale. Azure · Generative AI · Cloud-Native.`,
+    `${JOB_TITLE} at Microsoft helping high-growth startups and unicorns build AI-powered, cloud-native platforms. Azure · Generative AI · Cloud-Native.`,
   keywords: [
     JOB_TITLE,
     "Microsoft Azure",
@@ -59,7 +59,7 @@ export const metadata: Metadata = {
     title: `Saurav Raghuvanshi — ${JOB_TITLE} @ Microsoft`,
     description:
       `${JOB_TITLE} at Microsoft. Helping high-growth startups and unicorns build AI-powered, cloud-native platforms at scale.`,
-    creator: "@sraghuvanshi",
+    creator: X_HANDLE,
     images: ["/og-image.png"],
   },
   robots: {

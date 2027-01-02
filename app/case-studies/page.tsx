@@ -10,7 +10,7 @@ export const revalidate = 60;
 export const metadata: Metadata = {
   title: "Case Studies",
   description:
-    "In-depth cloud architecture case studies: Azure landing zones, AI platforms, Zero Trust security, app modernization, and FinOps transformations with measurable outcomes.",
+    "Cloud architecture case studies: Azure landing zones, AI platforms, Zero Trust security, app modernization, and FinOps, with measurable outcomes.",
   alternates: { canonical: "/case-studies" },
 };
 

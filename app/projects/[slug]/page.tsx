@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getProject, getProjects } from "@/lib/content";
+import { describePage } from "@/lib/page-metadata";
 import { ArrowLeft, ArrowRight, Calendar, TrendingUp, Github, ExternalLink, Layers, Wrench } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { ProjectSchema, BreadcrumbListSchema } from "@/components/JsonLd";
@@ -24,17 +25,12 @@ export async function generateMetadata({ params }: ProjectPageProps): Promise<Me
   const { slug } = await params;
   const project = getProject(slug);
   if (!project) return { title: "Project Not Found" };
-  return {
+  return describePage({
+    path: `/projects/${slug}`,
     title: project.title,
     description: project.description,
-    alternates: { canonical: `/projects/${slug}` },
-    openGraph: {
-      title: project.title,
-      description: project.description,
-      type: "article",
-      tags: project.tags,
-    },
-  };
+    tags: project.tags,
+  });
 }
 
 export default async function ProjectPage({ params }: ProjectPageProps) {

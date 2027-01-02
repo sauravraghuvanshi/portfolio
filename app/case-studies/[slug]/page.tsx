@@ -4,7 +4,8 @@ import { getCaseStudy, getAllCaseStudies } from "@/lib/content";
 import { compileMDX } from "next-mdx-remote/rsc";
 import remarkGfm from "remark-gfm";
 import { sharedMDXComponents } from "@/lib/mdx-components";
-import { remarkSafeTags } from "@/lib/safe-markup";
+import { remarkOneHeadline, remarkSafeTags } from "@/lib/safe-markup";
+import { describePage } from "@/lib/page-metadata";
 import { ArrowLeft, ArrowRight, Clock, User, Building2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { CaseStudySchema, BreadcrumbListSchema } from "@/components/JsonLd";
@@ -21,17 +22,14 @@ export async function generateMetadata({ params }: CaseStudyPageProps): Promise<
   const { slug } = await params;
   const caseStudy = getCaseStudy(slug);
   if (!caseStudy || caseStudy.status === "draft") return { title: "Case Study Not Found" };
-  return {
-    title: caseStudy.title,
+  return describePage({
+    path: `/case-studies/${slug}`,
+    // Some projects have the same name.
+    title: `Case study: ${caseStudy.title}`,
     description: caseStudy.subtitle,
-    alternates: { canonical: `/case-studies/${slug}` },
-    openGraph: {
-      title: caseStudy.title,
-      description: caseStudy.subtitle,
-      type: "article",
-      tags: caseStudy.tags,
-    },
-  };
+    cover: caseStudy.coverImage,
+    tags: caseStudy.tags,
+  });
 }
 
 export default async function CaseStudyPage({ params }: CaseStudyPageProps) {
@@ -51,7 +49,7 @@ export default async function CaseStudyPage({ params }: CaseStudyPageProps) {
       options: {
         parseFrontmatter: false,
         mdxOptions: {
-          remarkPlugins: [remarkGfm, remarkSafeTags],
+          remarkPlugins: [remarkGfm, remarkSafeTags, remarkOneHeadline],
         },
       },
       components: sharedMDXComponents,

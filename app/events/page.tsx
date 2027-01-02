@@ -6,9 +6,9 @@ import type { Metadata } from "next";
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Community Events — Saurav Raghuvanshi",
+  title: "Community Events",
   description:
-    "Conferences, workshops, bootcamps, and community meetups — sharing cloud and AI knowledge across Azure, Generative AI, DevOps, and the broader developer ecosystem.",
+    "Conferences, workshops, bootcamps, and community meetups — sharing cloud and AI knowledge across Azure, Generative AI, and DevOps.",
   alternates: { canonical: "/events" },
   openGraph: {
     type: "website",

@@ -3,7 +3,7 @@ import { BreadcrumbListSchema } from "@/components/JsonLd";
 import AdvisorTabs from "@/components/advisor/AdvisorTabs";
 
 export const metadata: Metadata = {
-  title: "AI Architecture Advisor — Saurav Raghuvanshi",
+  title: "AI Architecture Advisor",
   description:
     "Describe a workload, get a Microsoft Well-Architected Framework scorecard grounded in Microsoft Learn — plus a downloadable ADR. Built by Saurav Raghuvanshi.",
   alternates: { canonical: "/advisor" },

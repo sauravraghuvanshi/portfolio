@@ -1,4 +1,7 @@
 export const SITE_URL = "https://saurav-portfolio.azurewebsites.net";
+/** Its releases are shown on the Infrastructure page of the admin panel. */
+export const REPOSITORY = "sauravraghuvanshi/portfolio";
+export const X_HANDLE = "@Saurav_Raghu";
 
 /** Shown across the site. Keep it in step with `title` in content/profile.json. */
 export const JOB_TITLE = "Digital Solution Engineer";

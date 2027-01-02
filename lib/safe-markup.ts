@@ -15,6 +15,7 @@ const ATTRIBUTES = /^(alt|class|className|colSpan|height|href|id|open|rowSpan|sr
 
 interface MdxNode {
   type: string;
+  depth?: number;
   name?: string | null;
   attributes?: { type: string; name?: string }[];
   children?: MdxNode[];
@@ -35,6 +36,15 @@ export function remarkSafeTags() {
       }
       clean(child);
     }
+  };
+}
+
+/** Remark plugin: the page shows the title as its one main headline, so an article neither repeats it nor adds another. */
+export function remarkOneHeadline() {
+  return ({ children = [] }: MdxNode): void => {
+    const isMain = (node?: MdxNode) => node?.type === "heading" && node.depth === 1;
+    if (isMain(children[0])) children.shift();
+    for (const node of children.filter(isMain)) node.depth = 2;
   };
 }
 

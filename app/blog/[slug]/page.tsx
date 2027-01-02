@@ -5,7 +5,8 @@ import { getBlogPost, getAllBlogPosts } from "@/lib/content";
 import { compileMDX } from "next-mdx-remote/rsc";
 import remarkGfm from "remark-gfm";
 import { sharedMDXComponents } from "@/lib/mdx-components";
-import { remarkSafeTags } from "@/lib/safe-markup";
+import { remarkOneHeadline, remarkSafeTags } from "@/lib/safe-markup";
+import { describePage } from "@/lib/page-metadata";
 import { ArrowLeft, ArrowRight, Calendar, Clock, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { BlogPostSchema, BreadcrumbListSchema } from "@/components/JsonLd";
@@ -25,19 +26,15 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
   const { slug } = await params;
   const post = getBlogPost(slug);
   if (!post || post.status === "draft") return { title: "Post Not Found" };
-  return {
+  return describePage({
+    path: `/blog/${slug}`,
     title: post.title,
     description: post.description,
-    alternates: { canonical: `/blog/${slug}` },
-    openGraph: {
-      title: post.title,
-      description: post.description,
-      type: "article",
-      publishedTime: post.date,
-      modifiedTime: post.updated || post.date,
-      tags: post.tags,
-    },
-  };
+    cover: post.coverImage,
+    publishedTime: post.date,
+    modifiedTime: post.updated || post.date,
+    tags: post.tags,
+  });
 }
 
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
@@ -69,7 +66,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
       source: post.content,
       options: {
         parseFrontmatter: false,
-        mdxOptions: { remarkPlugins: [remarkGfm, remarkSafeTags] },
+        mdxOptions: { remarkPlugins: [remarkGfm, remarkSafeTags, remarkOneHeadline] },
       },
       components: sharedMDXComponents,
     }));
